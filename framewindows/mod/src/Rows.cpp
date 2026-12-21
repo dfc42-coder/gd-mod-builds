@@ -70,11 +70,11 @@ void loadLocked() {
             p.minWindow = item.contains("min") ? item["min"].asDouble().unwrapOr(0.0) : 1.0;
             p.maxWindow = item.contains("max") ? item["max"].asDouble().unwrapOr(0.0) : p.minWindow;
             if (p.maxWindow < p.minWindow) std::swap(p.minWindow, p.maxWindow);
-            p.color = {
-                static_cast<GLubyte>(std::clamp(item.contains("r") ? item["r"].asInt().unwrapOr(255) : 255, 0, 255)),
-                static_cast<GLubyte>(std::clamp(item.contains("g") ? item["g"].asInt().unwrapOr(255) : 255, 0, 255)),
-                static_cast<GLubyte>(std::clamp(item.contains("b") ? item["b"].asInt().unwrapOr(255) : 255, 0, 255)),
+            auto byteOf = [&](char const* key) -> GLubyte {
+                int v = item.contains(key) ? static_cast<int>(item[key].asInt().unwrapOr(255)) : 255;
+                return static_cast<GLubyte>(std::clamp(v, 0, 255));
             };
+            p.color = { byteOf("r"), byteOf("g"), byteOf("b") };
             p.audioPath = item.contains("audio") ? item["audio"].asString().unwrapOr("") : "";
             p.showInHud = item.contains("show") ? item["show"].asBool().unwrapOr(true) : true;
             loaded.push_back(p);
