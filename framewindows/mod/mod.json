@@ -8,7 +8,7 @@
 	},
 	"id": "window.counter",
 	"name": "Window Counter",
-	"version": "v3.3.0",
+	"version": "v3.3.1",
 	"developer": "Lasokar",
 	"description": "Real-engine frame window counter with CBF sub-frame precision (1/8 frame probe sweep), macro playback, Jade overlay, clean tabbed UI, Layout Mode, GDH performance options.",
 	"tags": [
@@ -166,6 +166,12 @@
 			"description": "Enables CBF (Click Between Frames / Click Between Steps) via Input Timing or syzzi.click_between_frames while counting. Windows/markers use CBF mode.",
 			"type": "bool",
 			"default": false
+		},
+		"auto-macro": {
+			"name": "Auto Load + Play Macro",
+			"description": "Automatically load the newest macro (Pathfinder latest.gdr2, imports, auto_macro.txt) and start counting when entering a level.",
+			"type": "bool",
+			"default": true
 		}
 	}
 }

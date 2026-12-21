@@ -13,6 +13,7 @@ struct MacroInput {
 
 namespace MacroPlayback {
     bool loadFile(std::filesystem::path const& path, std::string* error = nullptr);
+    bool loadLatest(std::string* error = nullptr);
     bool hasMacro();
     std::string macroName();
     std::size_t macroCount();

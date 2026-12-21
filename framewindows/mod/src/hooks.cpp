@@ -651,6 +651,9 @@ class $modify(FrameWindowsBaseGameLayer, GJBaseGameLayer) {
 };
 
 class $modify(FrameWindowsPlayLayer, PlayLayer) {
+    struct Fields {
+        bool autoMacroTried = false;
+    };
     static void onModify(auto& self) {
         (void)self.setHookPriorityPre("PlayLayer::destroyPlayer", Priority::First);
         (void)self.setHookPriorityPre("PlayLayer::toggleGroundVisibility", Priority::First);
@@ -679,8 +682,23 @@ class $modify(FrameWindowsPlayLayer, PlayLayer) {
         }
 
         controller.startLevel(this);
+        if (Mod::get()->getSettingValue<bool>("auto-macro")) {
+            this->scheduleOnce(schedule_selector(FrameWindowsPlayLayer::autoStartMacro), 0.75f);
+        }
 
         return true;
+    }
+
+    void autoStartMacro(float) {
+        if (m_fields->autoMacroTried) return;
+        m_fields->autoMacroTried = true;
+        if (this != PlayLayer::get()) return;
+        if (!Mod::get()->getSettingValue<bool>("auto-macro")) return;
+        if (!MacroPlayback::hasMacro()) {
+            std::string err;
+            if (!MacroPlayback::loadLatest(&err)) return;
+        }
+        if (!MacroPlayback::playing()) MacroPlayback::start();
     }
 
     void addObject(GameObject* obj) {

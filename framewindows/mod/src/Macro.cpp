@@ -177,6 +177,22 @@ bool loadFile(std::filesystem::path const& path, std::string* error) {
     }
 }
 
+
+bool loadLatest(std::string* error) {
+    auto files = findMacroFiles();
+    if (files.empty()) {
+        if (error) *error = "No macros found";
+        return false;
+    }
+    // Prefer Pathfinder's latest.gdr2 if present, otherwise newest file.
+    for (auto const& p : files) {
+        if (p.filename().string() == "latest.gdr2") {
+            if (loadFile(p, error)) return true;
+        }
+    }
+    return loadFile(files.front(), error);
+}
+
 bool hasMacro() { return g_state.loaded; }
 std::string macroName() { return g_state.name; }
 std::size_t macroCount() { return g_state.inputs.size(); }

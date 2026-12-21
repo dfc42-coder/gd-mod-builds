@@ -143,15 +143,16 @@ protected:
             auto* stopBtn = CCMenuItemSpriteExtra::create(stopSpr, this, menu_selector(FrameWindowsPopup::onStopMacro));
             stopBtn->setPosition({319.f, 168.f}); m_content->addChild(stopBtn);
 
-            addToggleRow(130.f, "Show Rings", "show-rings");
-            addToggleRow(105.f, "Show Counters", "show-counters");
-            addToggleRow(80.f, "Ding Sounds", "ding-sounds");
+            addToggleRow(140.f, "Auto Load + Play on Entry", "auto-macro");
+            addToggleRow(117.f, "Show Rings", "show-rings");
+            addToggleRow(94.f, "Show Counters", "show-counters");
+            addToggleRow(71.f, "Ding Sounds", "ding-sounds");
 
-            makeLabel(m_content, "Max Window", "bigFont.fnt", 0.43f, {38.f, 47.f}, {0.f, 0.5f}, 235);
+            makeLabel(m_content, "Max Window", "bigFont.fnt", 0.43f, {38.f, 44.f}, {0.f, 0.5f}, 235);
             auto cur = Mod::get()->getSettingValue<std::string>("maximum-window-frames");
             m_maxSpr = ButtonSprite::create(cur.c_str()); m_maxSpr->setScale(0.68f);
             auto* maxBtn = CCMenuItemSpriteExtra::create(m_maxSpr, this, menu_selector(FrameWindowsPopup::onCycleMax));
-            maxBtn->setPosition({330.f, 47.f}); m_content->addChild(maxBtn);
+            maxBtn->setPosition({330.f, 44.f}); m_content->addChild(maxBtn);
             makeLabel(m_content, "tap to cycle 12 / 17 / 30 / 60 / 120 / 240", "chatFont.fnt", 0.38f,
                       {330.f, 30.f}, {0.5f, 0.5f}, 150);
         } else if (m_tab == Options) {
@@ -276,7 +277,7 @@ protected:
         }
         auto size = m_mainLayer->getContentSize();
         m_root = CCMenu::create();
-        m_root->setPosition(size / 2.f);
+        m_root->setPosition({0.f, 0.f});
         m_root->setID("wc-root");
         m_mainLayer->addChild(m_root, 1);
 
