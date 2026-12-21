@@ -133,7 +133,7 @@ WindowResult parseResult(matjson::Value const& item) {
     if (item.contains("releaseFrame")) r.releaseFrame = static_cast<std::int64_t>(item["releaseFrame"].asDouble().unwrapOr(-1));
     if (item.contains("ifCount") || item.contains("if")) {
         auto const& v = item.contains("ifCount") ? item["ifCount"] : item["if"];
-        r.ifCount = std::max(1, v.asInt().unwrapOr(1));
+        r.ifCount = std::max(1, static_cast<int>(v.asInt().unwrapOr(1)));
     }
     if (item.contains("earlierWindow")) r.earlierWindow = item["earlierWindow"].asDouble().unwrapOr(0.0);
     if (item.contains("laterWindow")) r.laterWindow = item["laterWindow"].asDouble().unwrapOr(0.0);
