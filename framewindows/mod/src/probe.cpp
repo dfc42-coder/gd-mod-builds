@@ -830,6 +830,10 @@ void Controller::scanRoute(
         int fracIters = 0;
         int res = 1;
         while (res < cbfSteps && fracIters < 12) { res <<= 1; ++fracIters; }
+        std::string acc = "Normal";
+        try { acc = Mod::get()->getSettingValue<std::string>("counting-accuracy"); } catch (...) {}
+        if (acc == "Fast") fracIters = std::max(2, fracIters - 2);
+        else if (acc == "Accurate") fracIters = std::min(12, fracIters + 2);
         auto fracPass = [&](bool earlier, int depth) -> double {
             // Antic-style CBF polling: binary-search to ~1/cbfSteps of a frame
             // (default 100 steps/tick at 240 TPS = 24000 Hz).
@@ -963,6 +967,14 @@ bool Controller::scanClick(PlayLayer* layer, ClickJob& job) {
     if (measureRelease) job.releaseDone = true;
 
     addRing(layer, job, pressWindow, releaseWindow, showPress, showRelease);
+    WindowResult wr;
+    wr.frame = pressFrameOf(job);
+    wr.pressWindow = showPress ? pressWindow : 0.0;
+    wr.releaseWindow = showRelease ? releaseWindow : 0.0;
+    wr.player2 = !job.player1;
+    wr.hold = job.keepHold;
+    m_results.push_back(wr);
+    saveResults();
 
     return true;
 }

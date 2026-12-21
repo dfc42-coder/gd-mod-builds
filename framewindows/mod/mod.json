@@ -8,7 +8,7 @@
 	},
 	"id": "window.counter",
 	"name": "Window Counter",
-	"version": "v3.4.5",
+	"version": "v3.5.0",
 	"developer": "Lasokar",
 	"description": "Real-engine frame window counter with automated macro load/play, CBF fractional windows, Jade overlay, xDBot-style 3-panel menu, GDH options and Layout Mode.",
 	"tags": [
@@ -180,6 +180,17 @@
 			"default": 100,
 			"min": 10,
 			"max": 1000
+		},
+		"counting-accuracy": {
+			"name": "Counting Accuracy",
+			"description": "Probe search thoroughness: Fast uses fewer fractional passes, Accurate uses extra fractional passes for tighter boundary estimates.",
+			"type": "string",
+			"one-of": [
+				"Fast",
+				"Normal",
+				"Accurate"
+			],
+			"default": "Normal"
 		}
 	}
 }

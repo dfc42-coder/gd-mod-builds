@@ -1,6 +1,7 @@
 #include "Macro.hpp"
 #include "Controller.hpp"
 #include <gdr/gdr.hpp>
+#include <matjson.hpp>
 #include <Geode/ui/Notification.hpp>
 #include <Geode/modify/PauseLayer.hpp>
 #include <Geode/utils/file.hpp>
@@ -48,7 +49,7 @@ void addScanDir(std::vector<std::filesystem::path>& out, std::filesystem::path c
         if (!entry.is_regular_file(ec) || ec) continue;
         auto ext = entry.path().extension().string();
         std::transform(ext.begin(), ext.end(), ext.begin(), ::tolower);
-        if (ext == ".gdr2" || ext == ".txt") {
+        if (ext == ".gdr2" || ext == ".txt" || ext == ".json") {
             out.push_back(entry.path());
         }
     }
@@ -131,6 +132,35 @@ bool loadFile(std::filesystem::path const& path, std::string* error) {
                 if (error) *error = "No valid inputs in txt";
                 return false;
             }
+        } else if (ext == ".json") {
+            std::ifstream f(path);
+            if (!f) { if (error) *error = "Cannot open json"; return false; }
+            std::stringstream buf; buf << f.rdbuf();
+            auto parsed = matjson::parse(buf.str());
+            if (parsed.isErr()) { if (error) *error = "Invalid json"; return false; }
+            auto root = parsed.unwrap();
+            matjson::Value arr;
+            if (root.isArray()) arr = root;
+            else if (root.contains("inputs") && root["inputs"].isArray()) arr = root["inputs"];
+            else if (root.contains("events") && root["events"].isArray()) arr = root["events"];
+            else if (root.contains("actions") && root["actions"].isArray()) arr = root["actions"];
+            else { if (error) *error = "JSON has no inputs array"; return false; }
+            for (auto const& item : arr.asArray().unwrap()) {
+                MacroInput mi;
+                mi.frame = static_cast<int>(item.contains("frame") ? item["frame"].asInt().unwrapOr(0)
+                    : item.contains("f") ? item["f"].asInt().unwrapOr(0) : 0);
+                if (item.contains("down")) mi.down = item["down"].asBool().unwrapOr(false);
+                else if (item.contains("hold")) mi.down = item["hold"].asBool().unwrapOr(false);
+                else if (item.contains("isHold")) mi.down = item["isHold"].asBool().unwrapOr(false);
+                mi.button = item.contains("button") ? item["button"].asInt().unwrapOr(1) : 1;
+                if (item.contains("player2")) mi.player2 = item["player2"].asBool().unwrapOr(false);
+                else if (item.contains("p2")) mi.player2 = item["p2"].asBool().unwrapOr(false);
+                inputs.push_back(mi);
+            }
+            std::stable_sort(inputs.begin(), inputs.end(), [](MacroInput const& a, MacroInput const& b) {
+                if (a.frame != b.frame) return a.frame < b.frame;
+                return a.down && !b.down;
+            });
         } else {
             std::vector<gdr::Input<>> raw;
             float fps = 240.f;

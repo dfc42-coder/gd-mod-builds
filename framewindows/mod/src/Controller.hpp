@@ -246,6 +246,7 @@ private:
         bool& hitLimit
     );
     bool scanClick(PlayLayer* layer, ClickJob& job);
+    void saveResults();
     void bindLayer(PlayLayer* layer);
     PlayLayer* newBox(PlayLayer* liveLayer);
 
@@ -329,6 +330,7 @@ private:
     std::vector<ClickJob> m_clicks;
     std::deque<JumpEvent> m_jumps;
     std::vector<RingMarker> m_markers;
+    std::vector<WindowResult> m_results;
     cocos2d::CCNode* m_hud = nullptr;
     std::vector<CountRow> m_counters;
     std::deque<Snapshot> m_recentSnaps;

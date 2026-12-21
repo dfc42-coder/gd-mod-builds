@@ -1,4 +1,7 @@
 #include "Controller.hpp"
+#include "Macro.hpp"
+#include <fstream>
+#include <matjson.hpp>
 
 using namespace geode::prelude;
 using namespace cocos2d;
@@ -24,6 +27,7 @@ void Controller::startLevel(PlayLayer* layer) {
     m_started = false;
     m_clockReady = false;
 
+    m_results.clear();
     buildHUD();
     refreshLayout(layer);
 }
@@ -34,6 +38,53 @@ bool Controller::layoutMode() const {
 
 bool Controller::optimizeMeasuring() const {
     return Mod::get()->getSettingValue<bool>("optimize-measuring");
+}
+
+void Controller::saveResults() {
+    try {
+        std::string dir = Mod::get()->getSaveDir().string();
+        auto windows = matjson::Value::array();
+        auto nandlWindows = matjson::Value::array();
+        int idx = 1;
+        for (auto const& r : m_results) {
+            windows.push(matjson::makeObject({
+                {"frame", r.frame},
+                {"pressWindow", r.pressWindow},
+                {"releaseWindow", r.releaseWindow},
+                {"player2", r.player2},
+                {"hold", r.hold},
+            }));
+            double fw = r.pressWindow > 0 ? r.pressWindow : r.releaseWindow;
+            if (fw > 0) {
+                nandlWindows.push(matjson::makeObject({
+                    {"input", idx++},
+                    {"timePosition", r.frame},
+                    {"frameWindow", fw},
+                    {"isPlayer2", r.player2},
+                    {"isHold", r.hold},
+                }));
+            }
+        }
+        auto root = matjson::makeObject({
+            {"format", "window-counter-results"},
+            {"version", 1},
+            {"macro", MacroPlayback::macroName()},
+            {"count", static_cast<int>(m_results.size())},
+            {"clicks", windows},
+        });
+        std::ofstream f(dir + "/window_counter_results.json");
+        if (f) f << root.dump(2);
+        auto nandl = matjson::makeObject({
+            {"format", "nandl-calculator"},
+            {"version", 1},
+            {"settings", matjson::makeObject({
+                {"gameFps", 240}, {"windowFps", 240}, {"respawnSeconds", 0}, {"timeUnit", "frames"}
+            })},
+            {"frameWindows", nandlWindows},
+        });
+        std::ofstream nf(dir + "/window_counter_nandl.json");
+        if (nf) nf << nandl.dump(2);
+    } catch (...) {}
 }
 
 bool Controller::cbfPrecision() const {

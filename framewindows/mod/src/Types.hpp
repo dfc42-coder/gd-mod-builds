@@ -283,6 +283,14 @@ struct PathState {
     cocos2d::CCPoint finalPosition = {0.f, 0.f};
 };
 
+struct WindowResult {
+    std::int64_t frame = -1;
+    double pressWindow = 0.0;
+    double releaseWindow = 0.0;
+    bool player2 = false;
+    bool hold = false;
+};
+
 struct RingMarker {
     cocos2d::CCNode* node = nullptr;
     cocos2d::CCPoint worldPosition = {0.f, 0.f};
