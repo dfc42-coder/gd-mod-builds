@@ -666,6 +666,7 @@ class $modify(FrameWindowsPlayLayer, PlayLayer) {
         if (newSandbox) {
             controller.setSandbox(this);
         }
+        resetSchedulerDelta();
         if (level && !newSandbox && Mod::get()->getSettingValue<bool>("layout-mode")) {
             // GDH-style Auto LDM: tell the game to load the level's LDM variant.
             level->m_lowDetailModeToggled = true;

@@ -18,7 +18,7 @@ protected:
         m_mainLayer->addChild(menu, 2);
 
         auto* hint = CCLabelBMFont::create(
-            "Folders: frame-windows/imports, pathfinder, window.counter, Download", "chatFont.fnt");
+            "Folders: window.counter/imports, pathfinder, Download", "chatFont.fnt");
         hint->setScale(0.38f);
         hint->setPosition({size.width / 2.f, size.height - 42.f});
         hint->setColor({170, 180, 205});
@@ -26,7 +26,7 @@ protected:
 
         if (files.empty()) {
             auto* none = CCLabelBMFont::create(
-                "No macros found. Put .gdr2 / .gdr / .txt in imports or use Pathfinder Export.", "bigFont.fnt");
+                "No macros found. Put .gdr2 / .txt in imports or use Pathfinder Export.", "bigFont.fnt");
             none->setScale(0.32f);
             none->setAlignment(kCCTextAlignmentCenter);
             none->setPosition({size.width / 2.f, size.height / 2.f - 10.f});

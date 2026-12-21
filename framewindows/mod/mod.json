@@ -8,9 +8,9 @@
 	},
 	"id": "window.counter",
 	"name": "Window Counter",
-	"version": "v3.4.0",
+	"version": "v3.4.1",
 	"developer": "Lasokar",
-	"description": "Real-engine frame window counter with CBF sub-frame precision (1/8 frame probe sweep), macro playback, Jade overlay, clean tabbed UI, Layout Mode, GDH performance options.",
+	"description": "Real-engine frame window counter with automated macro load/play, CBF fractional windows, Jade overlay, xDBot-style 3-panel menu, GDH options and Layout Mode.",
 	"tags": [
 		"gameplay",
 		"utility",

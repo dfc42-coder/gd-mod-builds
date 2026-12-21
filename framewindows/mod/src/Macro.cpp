@@ -48,7 +48,7 @@ void addScanDir(std::vector<std::filesystem::path>& out, std::filesystem::path c
         if (!entry.is_regular_file(ec) || ec) continue;
         auto ext = entry.path().extension().string();
         std::transform(ext.begin(), ext.end(), ext.begin(), ::tolower);
-        if (ext == ".gdr2" || ext == ".gdr" || ext == ".txt") {
+        if (ext == ".gdr2" || ext == ".txt") {
             out.push_back(entry.path());
         }
     }
@@ -184,13 +184,17 @@ bool loadLatest(std::string* error) {
         if (error) *error = "No macros found";
         return false;
     }
-    // Prefer Pathfinder's latest.gdr2 if present, otherwise newest file.
+    // Prefer Pathfinder's latest.gdr2 if present, otherwise try newest files in order.
     for (auto const& p : files) {
         if (p.filename().string() == "latest.gdr2") {
             if (loadFile(p, error)) return true;
         }
     }
-    return loadFile(files.front(), error);
+    for (auto const& p : files) {
+        if (loadFile(p, error)) return true;
+    }
+    if (error) *error = "No valid macro found";
+    return false;
 }
 
 bool hasMacro() { return g_state.loaded; }
