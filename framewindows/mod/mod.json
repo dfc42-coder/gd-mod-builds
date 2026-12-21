@@ -8,7 +8,7 @@
 	},
 	"id": "window.counter",
 	"name": "Window Counter",
-	"version": "v3.4.2",
+	"version": "v3.4.3",
 	"developer": "Lasokar",
 	"description": "Real-engine frame window counter with automated macro load/play, CBF fractional windows, Jade overlay, xDBot-style 3-panel menu, GDH options and Layout Mode.",
 	"tags": [

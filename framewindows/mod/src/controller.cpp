@@ -37,7 +37,17 @@ bool Controller::optimizeMeasuring() const {
 }
 
 bool Controller::cbfPrecision() const {
-    return Mod::get()->getSettingValue<bool>("cbf-mode");
+    if (Mod::get()->getSettingValue<bool>("cbf-mode")) return true;
+    // If Input Timing / official CBF is actually enabled (soft-toggle off), automatically use CBF precision.
+    for (char const* id : {"input.timing", "syzzi.click_between_frames"}) {
+        if (!Loader::get()->isModLoaded(id)) continue;
+        auto* mod = Loader::get()->getLoadedMod(id);
+        if (!mod) continue;
+        try {
+            if (!mod->getSettingValue<bool>("soft-toggle")) return true;
+        } catch (...) {}
+    }
+    return false;
 }
 
 void Controller::refreshLayout(PlayLayer* layer) {
