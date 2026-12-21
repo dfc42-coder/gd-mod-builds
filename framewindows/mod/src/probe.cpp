@@ -455,21 +455,36 @@ PathState Controller::runPath(
     );
     constexpr float playerStep = 60.f / static_cast<float>(kPhysicsHz);
     constexpr float timeStep = 1.f / static_cast<float>(kPhysicsHz);
+    // Mirrors Input Timing / CBF's PlayerObject::update step splitting:
+    // each substep advances the player by its exact fractional delta, then
+    // runs collision/rotation/action updates for that substep with the CBF
+    // collision-delta rule (0dt for split non-slope, full step for slopes).
     auto probeSubStep = [&](double fraction) {
         if (fraction <= 0.0) return;
         const float pf = static_cast<float>(fraction);
         const float pStep = playerStep * pf;
         const float tStep = timeStep * pf;
+        const bool partial = pf < 0.999999f;
         probe->m_totalTime += tStep;
         probe->updateInternalActions(tStep);
         probe->update(pStep);
         clearProbeHit();
         if (!m_probeDead) {
-            layer->checkCollisions(probe, pStep, false);
+            float collisionDt = pStep;
+            bool ignoreDamage = false;
+            if (partial) {
+                collisionDt = (probe->m_isOnSlope && !probe->m_isDart) ? pStep : 0.f;
+                ignoreDamage = true;
+            }
+            layer->checkCollisions(probe, collisionDt, ignoreDamage);
         }
         clearProbeHit();
         probe->m_isDead = false;
-        if (!m_probeDead) probe->updateSpecial(tStep);
+        if (!m_probeDead) {
+            probe->updateRotation(tStep);
+            if (partial) probe->resetCollisionLog(false);
+            probe->updateSpecial(tStep);
+        }
         probe->m_isDead = false;
     };
 
@@ -806,14 +821,77 @@ void Controller::scanRoute(
     hitLimit = false;
     const int maxWindow = windowMax();
     m_fracShift = 0.0;
-    const int earlyPass = scanDepth(layer, job, baseline, axis, true, maxWindow, checks);
+
+    const std::string acc = accuracyMode();
+    const bool fastMode = acc == "Fast";
+    const bool accurateMode = acc == "Accurate";
+    const int repeats = accurateMode ? 3 : (fastMode ? 1 : 2);
+    const int maxRetries = accurateMode ? 2 : (fastMode ? 0 : 1);
+    m_checkRepeats = repeats;
+
+    auto checkAt = [&](bool earlier, int depth, double frac) -> bool {
+        if (depth < 0) return false;
+        m_fracShift = frac;
+        const bool ok = checkRange(layer, job, baseline, axis, earlier, depth, checks);
+        m_fracShift = 0.0;
+        return ok;
+    };
+
+    // Majority/repeat validation for a single boundary probe. Fast uses one
+    // shot; Normal re-checks once; Accurate requires best-of-three agreement.
+    auto stableCheck = [&](bool earlier, int depth, double frac = 0.0) -> bool {
+        ++m_edgeRechecks;
+        const bool first = checkAt(earlier, depth, frac);
+        if (repeats <= 1) return first;
+        int yes = first ? 1 : 0;
+        int no = first ? 0 : 1;
+        for (int r = 1; r < repeats; ++r) {
+            const bool value = checkAt(earlier, depth, frac);
+            if (value != first) ++m_validationRetries;
+            if (value) ++yes; else ++no;
+        }
+        return yes >= no;
+    };
+
+    auto scanEdge = [&](bool earlier, int maxDepth) -> int {
+        if (maxDepth <= 0) return 0;
+        int edge = scanDepth(layer, job, baseline, axis, earlier, maxDepth, checks);
+        if (fastMode) return edge;
+        for (int attempt = 0; attempt <= maxRetries; ++attempt) {
+            bool consistent = true;
+            if (edge > 0 && !stableCheck(earlier, edge)) {
+                consistent = false;
+            }
+            if (edge < maxDepth && stableCheck(earlier, edge + 1)) {
+                // Passing past the reported edge = sawtooth/gap in boundary.
+                ++m_gapDetections;
+                consistent = false;
+            }
+            if (accurateMode && edge > 1 && !stableCheck(earlier, edge - 1)) {
+                ++m_gapDetections;
+                consistent = false;
+            }
+            if (accurateMode && edge < maxDepth && edge + 1 < maxDepth &&
+                !stableCheck(earlier, edge + 2)) {
+                // Recovery/clearance: beyond the edge must stay closed.
+                ++m_clearanceChecks;
+            }
+            if (consistent) break;
+            if (attempt == maxRetries) break;
+            ++m_validationRetries;
+            edge = scanDepth(layer, job, baseline, axis, earlier, maxDepth, checks);
+        }
+        return edge;
+    };
+
+    int earlyPass = scanEdge(true, maxWindow);
     int passed = 1 + earlyPass;
     if (passed > maxWindow) {
         hitLimit = true;
         return;
     }
     const int lateNeed = maxWindow - passed + 1;
-    const int latePass = scanDepth(layer, job, baseline, axis, false, lateNeed, checks);
+    int latePass = scanEdge(false, lateNeed);
     passed += latePass;
     if (passed > maxWindow) {
         hitLimit = true;
@@ -830,18 +908,15 @@ void Controller::scanRoute(
         int fracIters = 0;
         int res = 1;
         while (res < cbfSteps && fracIters < 12) { res <<= 1; ++fracIters; }
-        std::string acc = "Normal";
-        try { acc = Mod::get()->getSettingValue<std::string>("counting-accuracy"); } catch (...) {}
-        if (acc == "Fast") fracIters = std::max(2, fracIters - 2);
-        else if (acc == "Accurate") fracIters = std::min(12, fracIters + 2);
+        if (fastMode) fracIters = std::max(2, fracIters - 2);
+        else if (accurateMode) fracIters = std::min(12, fracIters + 2);
         auto fracPass = [&](bool earlier, int depth) -> double {
             // Antic-style CBF polling: binary-search to ~1/cbfSteps of a frame
             // (default 100 steps/tick at 240 TPS = 24000 Hz).
             double lo = 0.0, hi = 1.0;
             for (int iter = 0; iter < fracIters; ++iter) {
                 const double mid = (lo + hi) * 0.5;
-                m_fracShift = earlier ? -mid : mid;
-                if (checkRange(layer, job, baseline, axis, earlier, depth, checks)) {
+                if (checkAt(earlier, depth, earlier ? -mid : mid)) {
                     lo = mid;
                 } else {
                     hi = mid;
@@ -853,6 +928,34 @@ void Controller::scanRoute(
         if (earlyPass < maxWindow) earlyExtra = fracPass(true, earlyPass);
         if (latePass < lateNeed && passed + lateExtra < maxWindow) {
             lateExtra = fracPass(false, latePass);
+        }
+        if (!fastMode) {
+            // Edge re-check + fractional clearance around the CBF boundary.
+            const double eps = 1.0 / static_cast<double>(std::max(64, 1 << std::min(fracIters, 12)));
+            if (earlyPass < maxWindow && (earlyExtra > 0.0 || accurateMode)) {
+                ++m_clearanceChecks;
+                const bool inside = earlyExtra <= eps
+                    ? true
+                    : stableCheck(true, earlyPass, -std::max(0.0, earlyExtra - eps));
+                const bool outside = earlyExtra >= 1.0 - eps
+                    ? true
+                    : !stableCheck(true, earlyPass, -(earlyExtra + eps));
+                if (!inside || !outside) ++m_gapDetections;
+            }
+            if (latePass < lateNeed && (lateExtra > 0.0 || accurateMode)) {
+                ++m_clearanceChecks;
+                const bool inside = lateExtra <= eps
+                    ? true
+                    : stableCheck(false, latePass, std::max(0.0, lateExtra - eps));
+                const bool outside = lateExtra >= 1.0 - eps
+                    ? true
+                    : !stableCheck(false, latePass, lateExtra + eps);
+                if (!inside || !outside) ++m_gapDetections;
+            }
+            if (accurateMode) {
+                ++m_clearanceChecks;
+                if (!stableCheck(true, 0, 0.0)) ++m_validationRetries;
+            }
         }
     }
     windowFrames = static_cast<double>(passed) + earlyExtra + lateExtra;
@@ -967,12 +1070,16 @@ bool Controller::scanClick(PlayLayer* layer, ClickJob& job) {
     if (measureRelease) job.releaseDone = true;
 
     addRing(layer, job, pressWindow, releaseWindow, showPress, showRelease);
+    m_checks += pressChecks + releaseChecks;
     WindowResult wr;
     wr.frame = pressFrameOf(job);
     wr.pressWindow = showPress ? pressWindow : 0.0;
     wr.releaseWindow = showRelease ? releaseWindow : 0.0;
     wr.player2 = !job.player1;
     wr.hold = job.keepHold;
+    wr.posX = job.activationPos.x;
+    wr.posY = job.activationPos.y;
+    wr.activationFrame = job.activationFrame;
     m_results.push_back(wr);
     saveResults();
 

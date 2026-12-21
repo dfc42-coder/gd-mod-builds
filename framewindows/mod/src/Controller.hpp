@@ -46,6 +46,32 @@ public:
     bool disableRings() const;
     bool skipAttempts(PlayLayer* layer) const;
 
+    // Results / session workflow (manual windows, notes, reload/export/import).
+    std::vector<WindowResult>& results();
+    std::vector<WindowResult> const& results() const;
+    std::size_t resultCount() const;
+    std::string notes() const;
+    void setNotes(std::string const& text);
+    void addManualResult(std::int64_t frame = -1);
+    void removeResult(std::size_t index);
+    void adjustResult(std::size_t index, double pressDelta, double releaseDelta);
+    void toggleResultHold(std::size_t index);
+    void setResultComment(std::size_t index, std::string const& comment);
+    void saveResults();
+    bool saveResultsTo(std::string const& filename, bool notify = true);
+    bool loadResultsFrom(std::string const& filename, bool notify = true);
+    bool loadDefaultResults(bool notify = true);
+    bool exportResults(bool notify = true);
+    bool importResults(bool notify = true);
+    void clearResults();
+    void rebuildRingsFromResults();
+    std::uint64_t edgeRechecks() const { return m_edgeRechecks; }
+    std::uint64_t validationRetries() const { return m_validationRetries; }
+    std::uint64_t gapDetections() const { return m_gapDetections; }
+    std::uint64_t clearanceChecks() const { return m_clearanceChecks; }
+    std::uint64_t totalChecks() const { return m_checks; }
+    std::string accuracyMode() const;
+
 
     std::int64_t snapLimit(std::int64_t frames) const;
     int windowMax() const;
@@ -246,7 +272,6 @@ private:
         bool& hitLimit
     );
     bool scanClick(PlayLayer* layer, ClickJob& job);
-    void saveResults();
     void bindLayer(PlayLayer* layer);
     PlayLayer* newBox(PlayLayer* liveLayer);
 
@@ -430,6 +455,14 @@ private:
     float m_sfxVol = 1.f;
     bool m_hiddenWorld = false;
     bool m_objectsVisible = true;
+    std::string m_notes;
+    bool m_loadedSession = false;
+    int m_checkRepeats = 1;
+    std::uint64_t m_edgeRechecks = 0;
+    std::uint64_t m_validationRetries = 0;
+    std::uint64_t m_gapDetections = 0;
+    std::uint64_t m_clearanceChecks = 0;
+    std::uint64_t m_scanChecks = 0;
 };
 
 }

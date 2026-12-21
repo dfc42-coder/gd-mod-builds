@@ -1,15 +1,21 @@
 #include "Macro.hpp"
 #include "Controller.hpp"
 #include <gdr/gdr.hpp>
+#include <gdr_convert.hpp>
+#include <slc/slc.hpp>
 #include <matjson.hpp>
 #include <Geode/ui/Notification.hpp>
 #include <Geode/modify/PauseLayer.hpp>
 #include <Geode/utils/file.hpp>
+#include <Geode/cocos/support/zip_support/ZipUtils.h>
 #include <algorithm>
 #include <fstream>
 #include <sstream>
 #include <cmath>
+#include <cstring>
 #include <set>
+#include <span>
+#include <stdexcept>
 
 using namespace geode::prelude;
 using namespace cocos2d;
@@ -23,6 +29,7 @@ struct PlaybackState {
     bool loaded = false;
     bool playing = false;
     std::string name;
+    std::string format;
     std::vector<MacroInput> inputs;
     std::size_t index = 0;
     int lastFrame = -1;
@@ -40,6 +47,12 @@ std::filesystem::path toStdPath(P const& p) {
     return std::filesystem::path(p.string());
 }
 
+std::string lowerExt(std::filesystem::path const& path) {
+    auto ext = path.extension().string();
+    std::transform(ext.begin(), ext.end(), ext.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+    return ext;
+}
+
 void addScanDir(std::vector<std::filesystem::path>& out, std::filesystem::path const& dir) {
     if (dir.empty()) return;
     std::error_code ec;
@@ -47,12 +60,73 @@ void addScanDir(std::vector<std::filesystem::path>& out, std::filesystem::path c
     for (auto const& entry : std::filesystem::directory_iterator(dir, ec)) {
         if (ec) break;
         if (!entry.is_regular_file(ec) || ec) continue;
-        auto ext = entry.path().extension().string();
-        std::transform(ext.begin(), ext.end(), ext.begin(), ::tolower);
-        if (ext == ".gdr2" || ext == ".txt" || ext == ".json") {
+        auto ext = lowerExt(entry.path());
+        if (ext == ".gdr2" || ext == ".gdr" || ext == ".txt" ||
+            ext == ".json" || ext == ".cml" || ext == ".slc") {
             out.push_back(entry.path());
         }
     }
+}
+
+void normalizeInputs(std::vector<MacroInput>& inputs) {
+    std::stable_sort(inputs.begin(), inputs.end(), [](MacroInput const& a, MacroInput const& b) {
+        if (a.frame != b.frame) return a.frame < b.frame;
+        if (a.player2 != b.player2) return !a.player2;
+        return a.down && !b.down;
+    });
+    // Ensure every press has a matching release so imported formats that store
+    // only click edges remain playable (best-effort, 1-frame tap).
+    std::vector<MacroInput> out;
+    out.reserve(inputs.size() + 8);
+    bool held[2][3] = {};
+    for (auto const& in : inputs) {
+        if (in.frame < 0) continue;
+        int p = in.player2 ? 1 : 0;
+        int b = std::clamp(in.button <= 0 ? 1 : in.button, 0, 2);
+        if (in.down) {
+            if (held[p][b]) continue;
+            held[p][b] = true;
+            out.push_back(in);
+        } else {
+            if (!held[p][b]) continue;
+            held[p][b] = false;
+            out.push_back(in);
+        }
+    }
+    for (int p = 0; p < 2; ++p) {
+        for (int b = 0; b < 3; ++b) {
+            if (!held[p][b]) continue;
+            int lastFrame = 0;
+            for (auto const& x : out) {
+                if ((x.player2 ? 1 : 0) == p && std::clamp(x.button <= 0 ? 1 : x.button, 0, 2) == b) {
+                    lastFrame = std::max(lastFrame, x.frame);
+                }
+            }
+            MacroInput rel;
+            rel.frame = lastFrame + 1;
+            rel.button = b == 0 ? 1 : b;
+            rel.down = false;
+            rel.player2 = p != 0;
+            out.push_back(rel);
+        }
+    }
+    std::stable_sort(out.begin(), out.end(), [](MacroInput const& a, MacroInput const& b) {
+        if (a.frame != b.frame) return a.frame < b.frame;
+        if (a.player2 != b.player2) return !a.player2;
+        return a.down && !b.down;
+    });
+    inputs = std::move(out);
+}
+
+void addScaled(std::vector<MacroInput>& out, int frame, bool down, bool player2, int button, double fps) {
+    if (fps <= 0.0) fps = 240.0;
+    const double scale = 240.0 / fps;
+    MacroInput in;
+    in.frame = std::max(0, static_cast<int>(std::llround(static_cast<double>(frame) * scale)));
+    in.down = down;
+    in.player2 = player2;
+    in.button = button > 0 ? button : 1;
+    out.push_back(in);
 }
 
 bool parseText(std::filesystem::path const& path, std::vector<MacroInput>& out) {
@@ -69,15 +143,266 @@ bool parseText(std::filesystem::path const& path, std::vector<MacroInput>& out) 
         if (!(ss >> frame >> down)) continue;
         ss >> p2;
         MacroInput in;
-        in.frame = frame;
+        in.frame = std::max(0, frame);
         in.button = 1;
         in.down = down != 0;
         in.player2 = p2 != 0;
         out.push_back(in);
     }
-    std::stable_sort(out.begin(), out.end(), [](MacroInput const& a, MacroInput const& b) {
-        return a.frame < b.frame;
-    });
+    normalizeInputs(out);
+    return !out.empty();
+}
+
+// ---------------------------------------------------------------------------
+// Self-contained CML reader (adapted from framecounter/IO/CmlParser).
+// ---------------------------------------------------------------------------
+struct CmlAction {
+    int frame = 0;
+    bool player2 = false;
+    bool down = false;
+};
+
+static bool decompressGzip(const uint8_t* compressedData, size_t compressedSize,
+                           std::vector<uint8_t>& outBuffer) {
+    unsigned char* decompressedBuf = nullptr;
+    auto len = cocos2d::ZipUtils::ccInflateMemory(
+        const_cast<unsigned char*>(compressedData),
+        static_cast<unsigned int>(compressedSize), &decompressedBuf);
+    if (len <= 0 || !decompressedBuf) {
+        if (decompressedBuf) free(decompressedBuf);
+        return false;
+    }
+    outBuffer.assign(decompressedBuf, decompressedBuf + len);
+    free(decompressedBuf);
+    return true;
+}
+
+class CmlReader {
+public:
+    const uint8_t* data;
+    size_t size;
+    size_t pos;
+    bool encodedStrings;
+    CmlReader(const uint8_t* d, size_t s, bool enc, size_t p = 0)
+        : data(d), size(s), pos(p), encodedStrings(enc) {}
+
+    uint8_t readU8() {
+        if (pos >= size) throw std::runtime_error("Unexpected EOF reading CML byte");
+        return data[pos++];
+    }
+    bool readBool() { return readU8() != 0; }
+    float readF32() {
+        if (pos + 4 > size) throw std::runtime_error("Unexpected EOF reading CML f32");
+        uint32_t val = static_cast<uint32_t>(data[pos]) |
+            (static_cast<uint32_t>(data[pos + 1]) << 8) |
+            (static_cast<uint32_t>(data[pos + 2]) << 16) |
+            (static_cast<uint32_t>(data[pos + 3]) << 24);
+        pos += 4;
+        float f = 0.f;
+        std::memcpy(&f, &val, sizeof(float));
+        return f;
+    }
+    uint64_t readVarU64() {
+        uint64_t value = 0;
+        uint32_t shift = 0;
+        while (true) {
+            if (shift > 63) throw std::runtime_error("CML varint is too long");
+            uint8_t byte = readU8();
+            value |= static_cast<uint64_t>(byte & 0x7f) << shift;
+            if ((byte & 0x80) == 0) return value;
+            shift += 7;
+        }
+    }
+    int64_t readVarI64() {
+        uint64_t value = readVarU64();
+        return static_cast<int64_t>((value >> 1) ^ (-(static_cast<int64_t>(value & 1))));
+    }
+    static uint8_t stringKey(size_t index) {
+        uint64_t i = static_cast<uint64_t>(index);
+        return static_cast<uint8_t>((i * 0x3d + 0xa7 + ((i >> 1) * 0x11)) & 0xff);
+    }
+    std::string readString() {
+        size_t len = static_cast<size_t>(readVarU64());
+        if (pos + len > size) throw std::runtime_error("Unexpected EOF reading CML string");
+        std::string s;
+        s.resize(len);
+        for (size_t i = 0; i < len; ++i) {
+            uint8_t b = data[pos + i];
+            if (encodedStrings) b ^= stringKey(i);
+            s[i] = static_cast<char>(b);
+        }
+        pos += len;
+        return s;
+    }
+};
+
+class CmlBitReader {
+public:
+    const uint8_t* data;
+    size_t size;
+    size_t pos;
+    uint8_t buf;
+    uint32_t bitsLeft;
+    bool encodedStrings;
+    CmlBitReader(const uint8_t* d, size_t s, bool enc)
+        : data(d), size(s), pos(0), buf(0), bitsLeft(0), encodedStrings(enc) {}
+
+    bool readBit() {
+        if (bitsLeft == 0) {
+            if (pos >= size) throw std::runtime_error("Unexpected EOF reading CML v7 bit");
+            buf = data[pos++];
+            bitsLeft = 8;
+        }
+        bitsLeft--;
+        return ((buf >> bitsLeft) & 1) == 1;
+    }
+    uint64_t readBits(uint32_t count) {
+        uint64_t value = 0;
+        for (uint32_t i = 0; i < count; ++i) value = (value << 1) | (readBit() ? 1ULL : 0ULL);
+        return value;
+    }
+    uint8_t readByte() { return static_cast<uint8_t>(readBits(8)); }
+    float readF32() {
+        uint32_t bits = static_cast<uint32_t>(readBits(32));
+        float f = 0.f;
+        std::memcpy(&f, &bits, sizeof(float));
+        return f;
+    }
+    uint64_t readVarU64() {
+        uint64_t value = 0;
+        uint32_t shift = 0;
+        while (true) {
+            bool cont = readBit();
+            uint64_t chunk = readBits(7);
+            value |= chunk << shift;
+            shift += 7;
+            if (!cont) return value;
+            if (shift >= 64) throw std::runtime_error("CML v7 varint is too long");
+        }
+    }
+    int64_t readVarI64() {
+        uint64_t value = readVarU64();
+        return static_cast<int64_t>((value >> 1) ^ (-(static_cast<int64_t>(value & 1))));
+    }
+    static uint8_t stringKey(size_t index) {
+        uint64_t i = static_cast<uint64_t>(index);
+        return static_cast<uint8_t>((i * 0x3d + 0xa7 + ((i >> 1) * 0x11)) & 0xff);
+    }
+    std::string readString() {
+        size_t len = static_cast<size_t>(readVarU64());
+        std::string s;
+        s.reserve(len);
+        for (size_t i = 0; i < len; ++i) {
+            uint8_t byte = readByte();
+            if (encodedStrings) byte ^= stringKey(i);
+            s.push_back(static_cast<char>(byte));
+        }
+        return s;
+    }
+};
+
+static void parseCmlV1toV6(CmlReader& cml, uint64_t version,
+                           std::vector<CmlAction>& actions, double& fps, bool& hasFps) {
+    (void)cml.readString(); // author
+    (void)cml.readString(); // description
+    (void)cml.readF32(); // accuracy
+    (void)cml.readF32(); // duration
+    (void)cml.readF32(); // speedhack
+    float f = cml.readF32();
+    if (f > 0.f) { fps = f; hasFps = true; }
+    (void)cml.readVarI64();
+    (void)cml.readVarI64();
+    (void)cml.readBool();
+    (void)cml.readVarI64();
+    (void)cml.readString();
+    (void)cml.readString();
+    (void)cml.readVarU64();
+    (void)cml.readString();
+    size_t inputCount = static_cast<size_t>(cml.readVarU64());
+    actions.reserve(actions.size() + inputCount);
+    int64_t frame = 0;
+    for (size_t i = 0; i < inputCount; ++i) {
+        frame += cml.readVarI64();
+        if (frame < 0) throw std::runtime_error("CML input frame became negative");
+        uint8_t flags = cml.readU8();
+        bool isHold = (flags & 0x01) != 0;
+        bool isPlayer2 = (flags & 0x02) != 0;
+        int32_t actual = (version >= 5 && version <= 6)
+            ? static_cast<int32_t>(frame / 1000000)
+            : static_cast<int32_t>(frame);
+        actions.push_back({actual, isPlayer2, isHold});
+    }
+}
+
+static void parseCmlV7(const std::vector<uint8_t>& data, bool encoded,
+                       std::vector<CmlAction>& actions, double& fps, bool& hasFps) {
+    constexpr int64_t kSubtickScale = 1000000;
+    CmlBitReader bits(data.data(), data.size(), encoded);
+    (void)bits.readString();
+    (void)bits.readString();
+    (void)bits.readF32();
+    (void)bits.readF32();
+    (void)bits.readF32();
+    float f = bits.readF32();
+    if (f > 0.f) { fps = f; hasFps = true; }
+    (void)bits.readVarI64();
+    (void)bits.readVarI64();
+    (void)bits.readBit();
+    (void)bits.readVarI64();
+    (void)bits.readString();
+    (void)bits.readString();
+    (void)bits.readVarU64();
+    (void)bits.readString();
+    size_t inputCount = static_cast<size_t>(bits.readVarU64());
+    actions.reserve(actions.size() + inputCount);
+    int64_t subtick = 0;
+    for (size_t i = 0; i < inputCount; ++i) {
+        int64_t delta = bits.readBit() ? kSubtickScale : bits.readVarI64();
+        subtick = static_cast<int64_t>(static_cast<uint64_t>(subtick) + static_cast<uint64_t>(delta));
+        int64_t s = std::max<int64_t>(0, subtick);
+        int32_t frame = static_cast<int32_t>(s / kSubtickScale);
+        uint8_t flags = bits.readByte();
+        actions.push_back({frame, (flags & 0x02) != 0, (flags & 0x01) != 0});
+    }
+}
+
+bool parseCml(std::filesystem::path const& path, std::vector<MacroInput>& out, double& fps) {
+    std::ifstream file(path.string(), std::ios::binary);
+    if (!file) return false;
+    file.seekg(0, std::ios::end);
+    std::streamsize size = file.tellg();
+    file.seekg(0, std::ios::beg);
+    if (size <= 0) return false;
+    std::vector<uint8_t> data(static_cast<size_t>(size));
+    if (!file.read(reinterpret_cast<char*>(data.data()), size)) return false;
+    if (data.size() < 4) return false;
+    bool encoded = false;
+    if (data[0] == 0xd7 && data[1] == 0x8a && data[2] == 0x3e && data[3] == 0x91) encoded = true;
+    else if (!(data[0] == 'C' && data[1] == 'M' && data[2] == 'L' && data[3] == '\0')) return false;
+
+    CmlReader reader(data.data(), data.size(), encoded, 4);
+    uint64_t version = reader.readVarU64();
+    if (!((version >= 1 && version <= 3) || (version >= 5 && version <= 7))) return false;
+    std::vector<CmlAction> actions;
+    double parsedFps = 240.0;
+    bool hasFps = false;
+    if (version >= 5 && version <= 7) {
+        (void)reader.readVarU64(); // decompressed size
+        if (reader.pos > data.size()) return false;
+        std::vector<uint8_t> decompressed;
+        if (!decompressGzip(data.data() + reader.pos, data.size() - reader.pos, decompressed)) return false;
+        if (version == 7) {
+            parseCmlV7(decompressed, encoded, actions, parsedFps, hasFps);
+        } else {
+            CmlReader dr(decompressed.data(), decompressed.size(), encoded, 0);
+            parseCmlV1toV6(dr, version, actions, parsedFps, hasFps);
+        }
+    } else {
+        parseCmlV1toV6(reader, version, actions, parsedFps, hasFps);
+    }
+    fps = hasFps ? parsedFps : 240.0;
+    for (auto const& a : actions) addScaled(out, a.frame, a.down, a.player2, 1, fps);
+    normalizeInputs(out);
     return !out.empty();
 }
 }
@@ -112,7 +437,6 @@ std::vector<std::filesystem::path> findMacroFiles() {
         if (ta != tb) return ta > tb;
         return a.filename().string() < b.filename().string();
     });
-    // de-dup by canonical-ish path
     std::set<std::string> seen;
     std::vector<std::filesystem::path> unique;
     for (auto const& p : out) {
@@ -125,8 +449,9 @@ std::vector<std::filesystem::path> findMacroFiles() {
 bool loadFile(std::filesystem::path const& path, std::string* error) {
     try {
         std::vector<MacroInput> inputs;
-        auto ext = path.extension().string();
-        std::transform(ext.begin(), ext.end(), ext.begin(), ::tolower);
+        auto ext = lowerExt(path);
+        std::string format = ext;
+
         if (ext == ".txt") {
             if (!parseText(path, inputs)) {
                 if (error) *error = "No valid inputs in txt";
@@ -139,67 +464,131 @@ bool loadFile(std::filesystem::path const& path, std::string* error) {
             auto parsed = matjson::parse(buf.str());
             if (parsed.isErr()) { if (error) *error = "Invalid json"; return false; }
             auto root = parsed.unwrap();
-            matjson::Value arr;
-            if (root.isArray()) arr = root;
-            else if (root.contains("inputs") && root["inputs"].isArray()) arr = root["inputs"];
-            else if (root.contains("events") && root["events"].isArray()) arr = root["events"];
-            else if (root.contains("actions") && root["actions"].isArray()) arr = root["actions"];
-            else { if (error) *error = "JSON has no inputs array"; return false; }
-            for (auto const& item : arr.asArray().unwrap()) {
-                MacroInput mi;
-                mi.frame = static_cast<int>(item.contains("frame") ? item["frame"].asInt().unwrapOr(0)
-                    : item.contains("f") ? item["f"].asInt().unwrapOr(0) : 0);
-                if (item.contains("down")) mi.down = item["down"].asBool().unwrapOr(false);
-                else if (item.contains("hold")) mi.down = item["hold"].asBool().unwrapOr(false);
-                else if (item.contains("isHold")) mi.down = item["isHold"].asBool().unwrapOr(false);
-                mi.button = item.contains("button") ? item["button"].asInt().unwrapOr(1) : 1;
-                if (item.contains("player2")) mi.player2 = item["player2"].asBool().unwrapOr(false);
-                else if (item.contains("p2")) mi.player2 = item["p2"].asBool().unwrapOr(false);
-                inputs.push_back(mi);
+            double fps = 240.0;
+            if (root.contains("settings") && root["settings"].isObject()) {
+                try {
+                    auto s = root["settings"];
+                    if (s.contains("gameFps")) fps = s["gameFps"].asDouble().unwrapOr(240.0);
+                    else if (s.contains("fps")) fps = s["fps"].asDouble().unwrapOr(240.0);
+                } catch (...) {}
             }
-            std::stable_sort(inputs.begin(), inputs.end(), [](MacroInput const& a, MacroInput const& b) {
-                if (a.frame != b.frame) return a.frame < b.frame;
-                return a.down && !b.down;
-            });
-        } else {
-            std::vector<gdr::Input<>> raw;
-            float fps = 240.f;
-            if (ext == ".gdr2") {
-                auto res = MyReplay::importData(path.string());
-                if (res.isErr()) { if (error) *error = "Failed to parse gdr2"; return false; }
-                auto& rep = res.unwrap();
-                raw = rep.inputs;
-                fps = rep.framerate;
-            } else {
-                if (error) *error = "Legacy .gdr unsupported; export as .gdr2";
+            if (root.contains("framerate")) fps = root["framerate"].asDouble().unwrapOr(fps);
+            auto parseEventList = [&](matjson::Value const& arr, bool nanDL) {
+                for (auto const& item : arr.asArray().unwrap()) {
+                    if (!item.isObject()) continue;
+                    MacroInput mi;
+                    double frameVal = 0.0;
+                    if (item.contains("frame")) frameVal = item["frame"].asDouble().unwrapOr(0.0);
+                    else if (item.contains("f")) frameVal = item["f"].asDouble().unwrapOr(0.0);
+                    else if (item.contains("timePosition")) frameVal = item["timePosition"].asDouble().unwrapOr(0.0);
+                    if (nanDL) {
+                        double fw = item.contains("frameWindow") ? item["frameWindow"].asDouble().unwrapOr(1.0) : 1.0;
+                        bool p2 = item.contains("isPlayer2") ? item["isPlayer2"].asBool().unwrapOr(false) : false;
+                        bool hold = item.contains("isHold") ? item["isHold"].asBool().unwrapOr(false) : false;
+                        double span = hold ? std::max(1.0, fw) : 1.0;
+                        addScaled(inputs, static_cast<int>(std::llround(frameVal)), true, p2, 1, fps);
+                        addScaled(inputs, static_cast<int>(std::llround(frameVal + span)), false, p2, 1, fps);
+                        continue;
+                    }
+                    addScaled(inputs, static_cast<int>(std::llround(frameVal)), false, false, 1, fps);
+                    auto& miRef = inputs.back();
+                    if (item.contains("down")) miRef.down = item["down"].asBool().unwrapOr(false);
+                    else if (item.contains("hold")) miRef.down = item["hold"].asBool().unwrapOr(false);
+                    else if (item.contains("isHold")) miRef.down = item["isHold"].asBool().unwrapOr(false);
+                    else if (item.contains("press")) miRef.down = !item["press"].asBool().unwrapOr(false);
+                    else miRef.down = true;
+                    miRef.button = item.contains("button") ? item["button"].asInt().unwrapOr(1) : 1;
+                    if (item.contains("player2")) miRef.player2 = item["player2"].asBool().unwrapOr(false);
+                    else if (item.contains("p2")) miRef.player2 = item["p2"].asBool().unwrapOr(false);
+                    else if (item.contains("isPlayer2")) miRef.player2 = item["isPlayer2"].asBool().unwrapOr(false);
+                }
+            };
+            bool parsedAny = false;
+            if (root.isArray()) {
+                parseEventList(root, false);
+                parsedAny = true;
+            } else if (root.contains("inputs") && root["inputs"].isArray()) {
+                parseEventList(root["inputs"], false);
+                parsedAny = true;
+            } else if (root.contains("events") && root["events"].isArray()) {
+                parseEventList(root["events"], false);
+                parsedAny = true;
+            } else if (root.contains("actions") && root["actions"].isArray()) {
+                parseEventList(root["actions"], false);
+                parsedAny = true;
+            } else if (root.contains("frameWindows") && root["frameWindows"].isArray()) {
+                parseEventList(root["frameWindows"], true);
+                parsedAny = true;
+                format = "nandl-json";
+            }
+            if (!parsedAny) { if (error) *error = "JSON has no inputs/frameWindows array"; return false; }
+            normalizeInputs(inputs);
+        } else if (ext == ".cml") {
+            double fps = 240.0;
+            if (!parseCml(path, inputs, fps)) {
+                if (error) *error = "Failed to parse .cml";
                 return false;
             }
-            if (fps <= 0.f) fps = 240.f;
-            double scale = 240.0 / static_cast<double>(fps);
-            for (auto const& in : raw) {
-                MacroInput mi;
-                mi.frame = static_cast<int>(std::llround(static_cast<double>(in.frame) * scale));
-                mi.button = in.button > 0 ? in.button : 1;
-                mi.down = in.down;
-                mi.player2 = in.player2;
-                inputs.push_back(mi);
+        } else if (ext == ".slc") {
+            std::ifstream file(path.string(), std::ios::binary);
+            if (!file) { if (error) *error = "Cannot open .slc"; return false; }
+            auto readRes = slc::Replay<>::read(file);
+            if (!readRes) { if (error) *error = "Failed to parse .slc"; return false; }
+            auto replay = readRes.value();
+            double fps = replay.m_meta.m_tps > 0 ? static_cast<double>(replay.m_meta.m_tps) : 240.0;
+            for (const auto& atomVariant : replay.m_atoms.m_atoms) {
+                if (const auto* actionAtom = std::get_if<slc::ActionAtom>(&atomVariant)) {
+                    for (const auto& action : actionAtom->m_actions) {
+                        if (!action.isPlayer()) continue;
+                        addScaled(inputs, static_cast<int>(action.m_frame), action.m_holding,
+                                  action.m_player2, 1, fps);
+                    }
+                }
             }
-            std::stable_sort(inputs.begin(), inputs.end(), [](MacroInput const& a, MacroInput const& b) {
-                if (a.frame != b.frame) return a.frame < b.frame;
-                return a.down && !b.down;
-            });
+            normalizeInputs(inputs);
+        } else if (ext == ".gdr2") {
+            auto res = MyReplay::importData(path.string());
+            if (res.isErr()) { if (error) *error = "Failed to parse gdr2"; return false; }
+            auto& rep = res.unwrap();
+            double fps = rep.framerate > 0.f ? rep.framerate : 240.0;
+            for (auto const& in : rep.inputs) {
+                addScaled(inputs, static_cast<int>(in.frame), in.down, in.player2, in.button, fps);
+            }
+            normalizeInputs(inputs);
+        } else if (ext == ".gdr") {
+            std::ifstream f(path.string(), std::ios::binary);
+            if (!f) { if (error) *error = "Cannot open .gdr"; return false; }
+            f.seekg(0, std::ios::end);
+            size_t size = static_cast<size_t>(f.tellg());
+            f.seekg(0, std::ios::beg);
+            std::vector<uint8_t> data(size);
+            f.read(reinterpret_cast<char*>(data.data()), static_cast<std::streamsize>(size));
+            auto convertRes = gdr::convert<MyReplay, gdr::Input<>>(std::span<uint8_t>(data));
+            if (convertRes.isErr()) { if (error) *error = "Failed to convert legacy .gdr"; return false; }
+            auto rep = convertRes.unwrap();
+            double fps = rep.framerate > 0.f ? rep.framerate : 240.0;
+            for (auto const& in : rep.inputs) {
+                addScaled(inputs, static_cast<int>(in.frame), in.down, in.player2, in.button, fps);
+            }
+            normalizeInputs(inputs);
+        } else {
+            if (error) *error = "Unsupported macro format"; return false;
         }
+
         if (inputs.empty()) {
             if (error) *error = "Macro is empty";
             return false;
         }
         g_state.inputs = std::move(inputs);
         g_state.name = path.filename().string();
+        g_state.format = format;
         g_state.loaded = true;
         g_state.playing = false;
         g_state.index = 0;
         g_state.lastFrame = -1;
-        Notification::create(fmt::format("Macro loaded: {} ({} inputs)", g_state.name, g_state.inputs.size()), NotificationIcon::Success, 2.0f)->show();
+        Notification::create(
+            fmt::format("Macro loaded: {} ({} inputs, {})", g_state.name, g_state.inputs.size(), g_state.format),
+            NotificationIcon::Success, 2.0f)->show();
         return true;
     } catch (std::exception const& e) {
         if (error) *error = e.what();

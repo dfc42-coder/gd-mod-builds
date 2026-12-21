@@ -8,9 +8,9 @@
 	},
 	"id": "window.counter",
 	"name": "Window Counter",
-	"version": "v3.5.0",
+	"version": "v3.6.0",
 	"developer": "Lasokar",
-	"description": "Real-engine frame window counter with automated macro load/play, CBF fractional windows, Jade overlay, xDBot-style 3-panel menu, GDH options and Layout Mode.",
+	"description": "Real-engine frame window counter: multi-format macros (.gdr2/.gdr/.slc/.cml/.txt/.json), CBF fractional windows, rigorous edge validation, manual window editor/session save-load, NaNDL export, Jade overlay and xDBot-style 3-panel menu.",
 	"tags": [
 		"gameplay",
 		"utility",

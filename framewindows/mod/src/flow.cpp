@@ -238,6 +238,12 @@ void Controller::resetAll() {
     m_earlyWins = 0;
     m_paused = false;
     m_levelDone = false;
+    m_checkRepeats = 1;
+    m_edgeRechecks = 0;
+    m_validationRetries = 0;
+    m_gapDetections = 0;
+    m_clearanceChecks = 0;
+    m_scanChecks = 0;
 }
 
 }

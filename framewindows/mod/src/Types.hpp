@@ -289,6 +289,11 @@ struct WindowResult {
     double releaseWindow = 0.0;
     bool player2 = false;
     bool hold = false;
+    std::string comment;
+    bool manual = false;
+    float posX = 0.f;
+    float posY = 0.f;
+    std::int64_t activationFrame = -1;
 };
 
 struct RingMarker {

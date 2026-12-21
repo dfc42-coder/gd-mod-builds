@@ -22,6 +22,28 @@ add_subdirectory($ENV{GEODE_SDK} ${CMAKE_CURRENT_BINARY_DIR}/geode)
 
 CPMAddPackage("gh:maxnut/GDReplayFormat#2a0ca3c")
 target_link_libraries(${PROJECT_NAME} libGDR)
+
+# Broader macro import formats: Silicate (.slc) + legacy GDR converter (.gdr).
+include(FetchContent)
+FetchContent_Declare(
+    slc_repo
+    GIT_REPOSITORY https://git.puppy.lgbt/silicate/slc.git
+    GIT_TAG main
+)
+FetchContent_GetProperties(slc_repo)
+if(NOT slc_repo_POPULATED)
+    FetchContent_Populate(slc_repo)
+endif()
+target_include_directories(${PROJECT_NAME} PRIVATE ${slc_repo_SOURCE_DIR}/include)
+
+CPMAddPackage(
+    NAME GDRconverter
+    GITHUB_REPOSITORY maxnut/GDR-converter
+    GIT_TAG main
+    EXCLUDE_FROM_ALL YES
+    OPTIONS "BUILD_TESTING OFF"
+)
+target_link_libraries(${PROJECT_NAME} GDRconverter)
 if ("$ENV{ENI_DEV_BUILD}" STREQUAL "1")
     target_compile_options(${PROJECT_NAME} PRIVATE -O1 -g0)
 endif()
