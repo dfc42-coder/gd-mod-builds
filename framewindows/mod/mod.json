@@ -8,7 +8,7 @@
 	},
 	"id": "window.counter",
 	"name": "Window Counter",
-	"version": "v3.4.3",
+	"version": "v3.4.4",
 	"developer": "Lasokar",
 	"description": "Real-engine frame window counter with automated macro load/play, CBF fractional windows, Jade overlay, xDBot-style 3-panel menu, GDH options and Layout Mode.",
 	"tags": [
@@ -163,7 +163,7 @@
 		},
 		"cbf-mode": {
 			"name": "CBF Frame Window Mode",
-			"description": "CBF Frame Window Mode: 10x sub-frame precision (0.1-frame sweep ~2400 TPS equivalent). Enables CBF timing.",
+			"description": "CBF Frame Window Mode: enables CBF timing and uses binary-search sub-frame probe precision (1/128-frame quantization; CBF itself is timestamp-continuous).",
 			"type": "bool",
 			"default": false
 		},
