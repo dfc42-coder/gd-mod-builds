@@ -37,6 +37,9 @@ endif()
 
 
 target_include_directories(${PROJECT_NAME} PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/third_party)
+if ("$ENV{ENI_DEV_BUILD}" STREQUAL "1")
+    target_compile_options(${PROJECT_NAME} PRIVATE -O1 -g0)
+endif()
 setup_geode_mod(${PROJECT_NAME})
 target_compile_definitions(${PROJECT_NAME} PRIVATE $<$<CONFIG:Debug>:-DDEBUG_MODE=1>)
 target_compile_options(${PROJECT_NAME} PRIVATE $<$<CONFIG:Debug>:-g> -O3 -fno-math-errno -fno-trapping-math -fvisibility=hidden -fomit-frame-pointer)

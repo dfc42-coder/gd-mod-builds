@@ -1,7 +1,6 @@
 #include "Macro.hpp"
 #include "Controller.hpp"
 #include <gdr/gdr.hpp>
-#include <gdr_convert.hpp>
 #include <Geode/ui/Notification.hpp>
 #include <Geode/modify/PauseLayer.hpp>
 #include <Geode/utils/file.hpp>
@@ -142,17 +141,8 @@ bool loadFile(std::filesystem::path const& path, std::string* error) {
                 raw = rep.inputs;
                 fps = rep.framerate;
             } else {
-                std::ifstream f(path.string(), std::ios::binary);
-                if (!f) { if (error) *error = "Cannot open gdr"; return false; }
-                f.seekg(0, std::ios::end);
-                size_t size = static_cast<size_t>(f.tellg());
-                f.seekg(0, std::ios::beg);
-                std::vector<uint8_t> data(size);
-                f.read(reinterpret_cast<char*>(data.data()), size);
-                auto res = gdr::convert<MyReplay, gdr::Input<>>(std::span<uint8_t>(data));
-                if (res.isErr()) { if (error) *error = "Failed to convert gdr"; return false; }
-                raw = res.unwrap().inputs;
-                fps = res.unwrap().framerate;
+                if (error) *error = "Legacy .gdr unsupported; export as .gdr2";
+                return false;
             }
             if (fps <= 0.f) fps = 240.f;
             double scale = 240.0 / static_cast<double>(fps);

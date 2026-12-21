@@ -29,4 +29,7 @@ endif()
 
 add_subdirectory($ENV{GEODE_SDK} ${CMAKE_CURRENT_BINARY_DIR}/geode)
 
+if ("$ENV{ENI_DEV_BUILD}" STREQUAL "1")
+    target_compile_options(${PROJECT_NAME} PRIVATE -O1 -g0)
+endif()
 setup_geode_mod(${PROJECT_NAME})

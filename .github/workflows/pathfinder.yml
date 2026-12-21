@@ -3,7 +3,10 @@ name: Build Pathfinder
 on:
   workflow_dispatch:
   push:
-    branches: [ "**" ]
+    branches: [ "main" ]
+    paths:
+      - "pathfinder/mod/**"
+      - ".github/workflows/pathfinder.yml"
 
 jobs:
   build:
@@ -11,9 +14,6 @@ jobs:
       fail-fast: false
       matrix:
         config:
-          - name: Android32
-            os: ubuntu-latest
-            target: Android32
           - name: Android64
             os: ubuntu-latest
             target: Android64
@@ -24,8 +24,22 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Cache sccache / CPM
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cache/sccache
+            ~/.cache/CPM
+            ~/.cache/ccache
+            cpm-cache
+          key: ${{ runner.os }}-${{ matrix.config.target }}-eni-${{ hashFiles('**/CMakeLists.txt', '**/mod.json') }}
+          restore-keys: |
+            ${{ runner.os }}-${{ matrix.config.target }}-eni-
+
       - name: Build the mod
         uses: geode-sdk/build-geode-mod@main
+        env:
+          ENI_DEV_BUILD: "1"
         with:
           path: pathfinder/mod
           bindings: geode-sdk/bindings
