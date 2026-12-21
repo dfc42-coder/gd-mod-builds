@@ -1,0 +1,24 @@
+#pragma once
+#include <Geode/Geode.hpp>
+#include <filesystem>
+#include <string>
+#include <vector>
+
+struct MacroInput {
+    int frame = 0;
+    int button = 1;
+    bool down = false;
+    bool player2 = false;
+};
+
+namespace MacroPlayback {
+    bool loadFile(std::filesystem::path const& path, std::string* error = nullptr);
+    bool hasMacro();
+    std::string macroName();
+    std::size_t macroCount();
+    bool playing();
+    void start();
+    void stop();
+    void tick(GJBaseGameLayer* layer);
+    std::vector<std::filesystem::path> findMacroFiles();
+}

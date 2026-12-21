@@ -1,0 +1,181 @@
+{
+	"geode": "6.1.0",
+	"gd": {
+		"win": "2.2091",
+		"mac": "2.2091",
+		"android": "2.2091",
+		"ios": "2.2091"
+	},
+	"version": "v1.2.0",
+	"id": "input.timing",
+	"name": "Input Timing",
+	"developer": "anonymous",
+	"description": "Input timing utility for smoother gameplay on mobile.",
+	"incompatibilities": {
+		"syzzi.click_between_frames": ">=1.0.0",
+		"zmx.cbf-lite": ">=1.0.0"
+	},
+	"tags": [
+		"performance",
+		"gameplay",
+		"enhancement"
+	],
+	"settings": {
+		"language": {
+			"name": "Language",
+			"description": "EN: Language used for in-game labels and popups.",
+			"type": "string",
+			"one-of": [
+				"English",
+				"Bahasa Indonesia"
+			],
+			"default": "English"
+		},
+		"functionality-category": {
+			"name": "Functionality",
+			"type": "title"
+		},
+		"soft-toggle": {
+			"name": "Disable Mod",
+			"description": "EN: Disable Before Frame without restarting Geometry Dash. This does not disable Physics Bypass if you enabled it!",
+			"type": "bool",
+			"default": false
+		},
+		"before-frame": {
+			"name": "Before Frame Mode",
+			"description": "EN: Pull clicks earlier (before the visual frame) by the configured lead instead of applying them at their exact sub-frame position. Turn this off for classic between-frames precision.",
+			"type": "bool",
+			"default": true
+		},
+		"before-frame-lead": {
+			"name": "Pre-Frame Lead (ms)",
+			"description": "EN: How many milliseconds each click is pulled earlier. 0 = classic precision; 4.17 = one 240 TPS physics step at 60 FPS; 16.67 = one whole 60 FPS frame, which applies every click on the first physics step, before the frame is drawn.",
+			"type": "float",
+			"default": 4.17,
+			"min": 0.0,
+			"max": 16.67,
+			"control": {
+				"slider": true,
+				"slider-step": 0.01,
+				"arrows": true,
+				"arrow-step": 0.1,
+				"input": true
+			},
+			"enable-if": "before-frame"
+		},
+		"spam-guard": {
+			"name": "Spam Guard",
+			"description": "EN: Keep rapid press/release edges at their exact raw sub-frame timing instead of pulling them with the Pre-Frame lead. Prevents wave/spam sections collapsing.",
+			"type": "bool",
+			"default": true
+		},
+		"show-indicator": {
+			"name": "Show Status Label",
+			"description": "EN: Show a small localized label with the active mode and lead value while playing.",
+			"type": "bool",
+			"default": true
+		},
+		"safe-mode": {
+			"name": "Safe Mode",
+			"description": "EN: Disable progress and stats on rated levels.",
+			"type": "bool",
+			"default": false
+		},
+		"click-on-steps": {
+			"name": "Click on Steps",
+			"description": "EN: Only register inputs with 240 TPS precision. Should have identical physics to vanilla.",
+			"type": "bool",
+			"default": false
+		},
+		"performance-category": {
+			"name": "Performance",
+			"type": "title",
+			"platforms": [
+				"win"
+			]
+		},
+		"mouse-fix": {
+			"name": "Reduce Mouse Lag",
+			"description": "EN: Reduce lag when using high polling rate mice. Experimental, may break things.",
+			"type": "bool",
+			"default": false,
+			"platforms": [
+				"win"
+			]
+		},
+		"precision-fix": {
+			"name": "Precision Fix",
+			"description": "EN: Improve input precision by preventing framerate desync. Experimental, may break things.",
+			"type": "bool",
+			"default": true,
+			"platforms": [
+				"win"
+			]
+		},
+		"pb-category": {
+			"name": "Physics Bypass",
+			"type": "title",
+			"platforms": [
+				"win"
+			]
+		},
+		"physics-bypass": {
+			"name": "Enable Physics Bypass",
+			"description": "EN: Reduces stuttering on some FPS values. Active even if \"Disable Mod\" is checked. THIS WILL ALTER PHYSICS AND MAY BREAK SOME LEVELS! DON'T USE THIS IF YOUR LIST/LEADERBOARD BANS PHYSICS BYPASS!",
+			"type": "bool",
+			"default": false,
+			"platforms": [
+				"win"
+			]
+		},
+		"bypass-mode": {
+			"name": "Physics Bypass Mode",
+			"description": "EN: 2.2 mode = as few collision checks per frame as possible (minimum 240 checks per second). 2.1 mode = 4 collision checks per frame at 60 FPS or above.",
+			"type": "string",
+			"one-of": [
+				"2.2",
+				"2.1"
+			],
+			"default": "2.2",
+			"platforms": [
+				"win"
+			]
+		},
+		"linux-category": {
+			"name": "Linux (Wine)",
+			"type": "title",
+			"platforms": [
+				"win"
+			]
+		},
+		"wine-workaround": {
+			"name": "Wine Workaround",
+			"description": "EN: Wine doesn't let you read keyboard input between frames, so this is a workaround. Only disable if you have issues (and don't play with keyboard if you disable it).",
+			"type": "bool",
+			"default": true,
+			"requires-restart": true,
+			"enable-if": "saved:you-must-be-on-linux-to-change-this",
+			"platforms": [
+				"win"
+			]
+		},
+		"right-click": {
+			"name": "Right Click P2",
+			"description": "EN: Use right click for player 2 jump.",
+			"type": "bool",
+			"default": false,
+			"enable-if": "saved:you-must-be-on-linux-to-change-this && wine-workaround",
+			"platforms": [
+				"win"
+			]
+		}
+	},
+	"resources": {
+		"files": [
+			"resources/linux-input.so"
+		],
+		"folders": [
+			"resources/lang"
+		]
+	}
+}

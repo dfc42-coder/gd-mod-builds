@@ -1,0 +1,92 @@
+#include "Controller.hpp"
+#include <Geode/ui/Notification.hpp>
+
+using namespace geode::prelude;
+using namespace cocos2d;
+
+
+static void applyCbfMode(bool enable) {
+    auto* mod = Mod::get();
+    const char* targetId = nullptr;
+    if (Loader::get()->isModLoaded("input.timing")) targetId = "input.timing";
+    else if (Loader::get()->isModLoaded("syzzi.click_between_frames")) targetId = "syzzi.click_between_frames";
+    if (!targetId) return;
+    auto* target = Loader::get()->getLoadedMod(targetId);
+    if (!target) return;
+
+    if (enable) {
+        if (!mod->getSavedValue<bool>("cbf-saved-valid", false)) {
+            mod->setSavedValue<bool>("cbf-saved-valid", true);
+            bool oldSoft = true;
+            try { oldSoft = target->getSettingValue<bool>("soft-toggle"); } catch (...) {}
+            mod->setSavedValue<bool>("cbf-saved-soft-toggle", oldSoft);
+            bool hasBefore = false;
+            bool oldBefore = true;
+            try { oldBefore = target->getSettingValue<bool>("before-frame"); hasBefore = true; } catch (...) {}
+            if (hasBefore) {
+                mod->setSavedValue<bool>("cbf-saved-before-valid", true);
+                mod->setSavedValue<bool>("cbf-saved-before-frame", oldBefore);
+            }
+        }
+        target->setSettingValue<bool>("soft-toggle", false);
+        if (mod->getSavedValue<bool>("cbf-saved-before-valid", false)) {
+            target->setSettingValue<bool>("before-frame", false);
+        }
+        Notification::create("CBF Frame Window Mode ON", NotificationIcon::Info, 1.5f)->show();
+    } else if (mod->getSavedValue<bool>("cbf-saved-valid", false)) {
+        target->setSettingValue<bool>("soft-toggle", mod->getSavedValue<bool>("cbf-saved-soft-toggle", true));
+        if (mod->getSavedValue<bool>("cbf-saved-before-valid", false)) {
+            target->setSettingValue<bool>("before-frame", mod->getSavedValue<bool>("cbf-saved-before-frame", true));
+        }
+        mod->setSavedValue<bool>("cbf-saved-valid", false);
+        mod->setSavedValue<bool>("cbf-saved-before-valid", false);
+        Notification::create("CBF Frame Window Mode OFF", NotificationIcon::Info, 1.5f)->show();
+    }
+}
+
+$on_mod(Loaded) {
+    auto* mod = Mod::get();
+    if (!mod->getSavedValue<bool>("native-settings-migrated", false)) {
+        mod->setSettingValue<bool>("show-rings", mod->getSavedValue<bool>("show-rings", true));
+        mod->setSettingValue<bool>("show-counters", mod->getSavedValue<bool>("show-counters", true));
+        mod->setSettingValue<bool>("ding-sounds", mod->getSavedValue<bool>("ding-sounds", true));
+
+        const auto previousMax = mod->getSavedValue<std::int64_t>(
+            "maximum-window-frames", frame_windows::kDefaultMax
+        );
+        mod->setSettingValue<std::string>(
+            "maximum-window-frames",
+            std::to_string(frame_windows::Controller::get().snapLimit(previousMax))
+        );
+        mod->setSavedValue<bool>("native-settings-migrated", true);
+    }
+
+    listenForSettingChanges<bool>("show-rings", [](bool enabled) {
+        if (!enabled) frame_windows::Controller::get().clearRings();
+    });
+    listenForSettingChanges<bool>("show-counters", [](bool) {
+        frame_windows::Controller::get().buildHUD();
+    });
+    listenForSettingChanges<std::string>("maximum-window-frames", [](std::string) {
+        frame_windows::Controller::get().buildHUD();
+    });
+    listenForSettingChanges<bool>("layout-mode", [](bool) {
+        auto c = &frame_windows::Controller::get();
+        c->refreshLayout(PlayLayer::get());
+        c->buildHUD();
+    });
+    listenForSettingChanges<bool>("hide-trails", [](bool) {});
+    listenForSettingChanges<bool>("disable-camera-shake", [](bool) {});
+    listenForSettingChanges<bool>("hide-death-effects", [](bool) {});
+    listenForSettingChanges<bool>("hide-spawn-effect", [](bool) {});
+    listenForSettingChanges<bool>("hide-portal-effect", [](bool) {});
+    listenForSettingChanges<bool>("hide-particles", [](bool) {});
+    listenForSettingChanges<bool>("disable-shaders", [](bool) {});
+    listenForSettingChanges<bool>("disable-camera-move", [](bool) {});
+    listenForSettingChanges<bool>("disable-camera-zoom", [](bool) {});
+    listenForSettingChanges<bool>("no-glow", [](bool) {});
+    listenForSettingChanges<bool>("no-effect-circles", [](bool) {});
+    listenForSettingChanges<bool>("lock-delta", [](bool) {});
+    listenForSettingChanges<int64_t>("lock-delta-tps", [](int64_t) {});
+    listenForSettingChanges<bool>("optimize-measuring", [](bool) {});
+}

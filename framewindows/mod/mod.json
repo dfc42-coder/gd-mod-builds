@@ -1,0 +1,171 @@
+{
+	"geode": "6.1.0",
+	"gd": {
+		"win": "2.2091",
+		"mac": "2.2091",
+		"android": "2.2091",
+		"ios": "2.2091"
+	},
+	"id": "window.counter",
+	"name": "Window Counter",
+	"version": "v3.3.0",
+	"developer": "Lasokar",
+	"description": "Real-engine frame window counter with CBF sub-frame precision (1/8 frame probe sweep), macro playback, Jade overlay, clean tabbed UI, Layout Mode, GDH performance options.",
+	"tags": [
+		"gameplay",
+		"utility",
+		"cheat"
+	],
+	"dependencies": {
+		"geode.node-ids": ">=v1.23.3"
+	},
+	"resources": {
+		"files": [
+			"button.png",
+			"glow.png",
+			"sounds/frame1.mp3",
+			"sounds/frame2.mp3",
+			"sounds/frame3.mp3",
+			"sounds/frame4.mp3",
+			"sounds/frame5.mp3",
+			"sounds/frame6.mp3",
+			"sounds/frame7.mp3",
+			"sounds/frame8.mp3",
+			"sounds/frame9.mp3",
+			"sounds/frame10.mp3",
+			"sounds/frame11.mp3",
+			"sounds/frame12.mp3"
+		]
+	},
+	"settings": {
+		"maximum-window-frames": {
+			"name": "Maximum Window",
+			"description": "Sets a cap on number of frames to measure both ways. Keep in mind that higher amounts may cause lag.",
+			"type": "string",
+			"default": "12",
+			"one-of": [
+				"12",
+				"17",
+				"30",
+				"60",
+				"120",
+				"240"
+			]
+		},
+		"show-rings": {
+			"name": "Show Rings",
+			"type": "bool",
+			"default": true
+		},
+		"show-counters": {
+			"name": "Show Counters",
+			"description": "Displays the counters in the top left corner.",
+			"type": "bool",
+			"default": true
+		},
+		"ding-sounds": {
+			"name": "Sounds",
+			"description": "Enables the *ding* sounds after a frame window.",
+			"type": "bool",
+			"default": true
+		},
+		"layout-mode": {
+			"name": "Layout Mode",
+			"description": "xDBot-style layout optimization: forces low detail mode and hides background/ground.",
+			"type": "bool",
+			"default": false
+		},
+		"optimize-measuring": {
+			"name": "Optimize Measuring",
+			"description": "Skips particles, trails, death effects and rings while probing for faster counting.",
+			"type": "bool",
+			"default": true
+		},
+		"hide-trails": {
+			"name": "Hide Trails / Ghosts",
+			"description": "Stops player trails and ghost effects for a big draw-call win.",
+			"type": "bool",
+			"default": true
+		},
+		"disable-camera-shake": {
+			"name": "Disable Camera Shake",
+			"description": "Skips level camera shake effects.",
+			"type": "bool",
+			"default": true
+		},
+		"hide-death-effects": {
+			"name": "Hide Death Effects",
+			"description": "Skips death particles/sounds for faster restarts while measuring.",
+			"type": "bool",
+			"default": true
+		},
+		"hide-spawn-effect": {
+			"name": "Hide Spawn Effect",
+			"description": "Skips player spawn flash/effect.",
+			"type": "bool",
+			"default": true
+		},
+		"hide-portal-effect": {
+			"name": "Hide Portal Effect",
+			"description": "Skips gravity portal flash effect.",
+			"type": "bool",
+			"default": true
+		},
+		"hide-particles": {
+			"name": "Hide Particles",
+			"description": "GDH-style safe particle suppression: hides all particle effects.",
+			"type": "bool",
+			"default": true
+		},
+		"disable-shaders": {
+			"name": "Disable Shaders",
+			"description": "GDH-style: disables level ShaderLayer computations.",
+			"type": "bool",
+			"default": false
+		},
+		"disable-camera-move": {
+			"name": "Disable Camera Move",
+			"description": "GDH-style: ignores camera move triggers.",
+			"type": "bool",
+			"default": false
+		},
+		"disable-camera-zoom": {
+			"name": "Disable Camera Zoom",
+			"description": "GDH-style: ignores camera zoom triggers.",
+			"type": "bool",
+			"default": false
+		},
+		"no-glow": {
+			"name": "Disable Glow",
+			"description": "GDH-style: disables glow on level objects.",
+			"type": "bool",
+			"default": false
+		},
+		"no-effect-circles": {
+			"name": "No Effect Circles / Flashes",
+			"description": "GDH-style: removes ring/orb/portal circles and background lightning flashes.",
+			"type": "bool",
+			"default": false
+		},
+		"lock-delta": {
+			"name": "Lock Delta",
+			"description": "GDH-style fixed-step scheduler: locks game delta to 240 TPS for accurate frame windows even if FPS drops.",
+			"type": "bool",
+			"default": false
+		},
+		"lock-delta-tps": {
+			"name": "Lock Delta TPS",
+			"description": "Fixed TPS used by Lock Delta (10-240).",
+			"type": "int",
+			"default": 240,
+			"min": 10,
+			"max": 240
+		},
+		"cbf-mode": {
+			"name": "CBF Frame Window Mode",
+			"description": "Enables CBF (Click Between Frames / Click Between Steps) via Input Timing or syzzi.click_between_frames while counting. Windows/markers use CBF mode.",
+			"type": "bool",
+			"default": false
+		}
+	}
+}

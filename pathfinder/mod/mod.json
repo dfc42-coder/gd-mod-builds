@@ -1,0 +1,31 @@
+{
+	"id": "camila314.pathfinder",
+	"gd": {
+		"win": "2.2091",
+		"mac": "2.2091",
+		"android": "2.2091",
+		"ios": "2.2091"
+	},
+	"geode": "6.1.0",
+	"name": "Pathfinder",
+	"developer": "camila314",
+	"version": "v1.0.0-beta.245",
+	"dependencies": {
+		"geode.node-ids": ">=1.18.0"
+	},
+	"resources": {
+		"sprites": [
+			"pathfinder.png"
+		]
+	},
+	"description": "Generates macros that beat levels using physics simulation.",
+	"tags": [
+		"offline",
+		"gameplay",
+		"utility"
+	],
+	"links": {
+		"community": "https://discord.com/invite/u9m7kqyqxu",
+		"source": "https://github.com/camila314/pathfinder"
+	}
+}
