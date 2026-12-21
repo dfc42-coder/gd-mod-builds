@@ -156,7 +156,7 @@ std::string formatValue(int metric, double value) {
     return fmt::format("{:.4f}", value);
 }
 
-void start(std::vector<WindowResult> const& results) {
+void start(std::vector<frame_windows::WindowResult> const& results) {
     loadLocked();
     initErfc();
     cancel();

@@ -4,6 +4,8 @@
 #include <string>
 #include <vector>
 
+namespace frame_windows { struct WindowResult; }
+
 namespace wc_precision {
 
 constexpr int kMetricCount = 8;
@@ -40,7 +42,7 @@ void toggleShow(int metric);
 void resetDefaults();
 
 void markDirty();
-void start(std::vector<WindowResult> const& results);
+void start(std::vector<frame_windows::WindowResult> const& results);
 void cancel();
 bool calculating();
 float progress();

@@ -739,7 +739,7 @@ void tick(GJBaseGameLayer* base) {
     }
 }
 
-bool normalizeWithResults(std::vector<WindowResult> const& results, std::string* error) {
+bool normalizeWithResults(std::vector<frame_windows::WindowResult> const& results, std::string* error) {
     if (!g_state.loaded || g_state.inputs.empty()) {
         if (error) *error = "No macro loaded";
         return false;

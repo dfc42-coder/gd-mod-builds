@@ -4,6 +4,8 @@
 #include <string>
 #include <vector>
 
+namespace frame_windows { struct WindowResult; }
+
 struct MacroInput {
     int frame = 0;
     int button = 1;
@@ -21,6 +23,6 @@ namespace MacroPlayback {
     void start();
     void stop();
     void tick(GJBaseGameLayer* layer);
-    bool normalizeWithResults(std::vector<struct WindowResult> const& results, std::string* error = nullptr);
+    bool normalizeWithResults(std::vector<frame_windows::WindowResult> const& results, std::string* error = nullptr);
     std::vector<std::filesystem::path> findMacroFiles();
 }
