@@ -8,7 +8,7 @@
 	},
 	"id": "window.counter",
 	"name": "Window Counter",
-	"version": "v3.4.4",
+	"version": "v3.4.5",
 	"developer": "Lasokar",
 	"description": "Real-engine frame window counter with automated macro load/play, CBF fractional windows, Jade overlay, xDBot-style 3-panel menu, GDH options and Layout Mode.",
 	"tags": [
@@ -163,7 +163,7 @@
 		},
 		"cbf-mode": {
 			"name": "CBF Frame Window Mode",
-			"description": "CBF Frame Window Mode: enables CBF timing and uses binary-search sub-frame probe precision (1/128-frame quantization; CBF itself is timestamp-continuous).",
+			"description": "CBF Counting Mode: enables CBF timing and measures all clicks with sub-frame CBF precision (polling rate set by CBF Steps per Tick).",
 			"type": "bool",
 			"default": false
 		},
@@ -172,6 +172,14 @@
 			"description": "Automatically load the newest macro (Pathfinder latest.gdr2, imports, auto_macro.txt) and start counting when entering a level.",
 			"type": "bool",
 			"default": true
+		},
+		"cbf-steps": {
+			"name": "CBF Steps per Tick",
+			"description": "CBF counting precision: substeps per 240Hz tick. Antic-style default 100 = 24000 Hz polling; 1000 = 240000 Hz max. Probe binary-searches to 1/steps of a frame.",
+			"type": "int",
+			"default": 100,
+			"min": 10,
+			"max": 1000
 		}
 	}
 }

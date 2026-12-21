@@ -823,12 +823,18 @@ void Controller::scanRoute(
     double earlyExtra = 0.0;
     double lateExtra = 0.0;
     if (cbfPrecision()) {
+        int cbfSteps = 100;
+        try { cbfSteps = Mod::get()->getSettingValue<int64_t>("cbf-steps"); } catch (...) {}
+        if (cbfSteps < 10) cbfSteps = 10;
+        if (cbfSteps > 1000) cbfSteps = 1000;
+        int fracIters = 0;
+        int res = 1;
+        while (res < cbfSteps && fracIters < 12) { res <<= 1; ++fracIters; }
         auto fracPass = [&](bool earlier, int depth) -> double {
-            // CBF is timestamp-continuous in the real mod. Here we binary-search the
-            // fractional frame boundary to 1/128 frame (~30,720 TPS equivalent at 240)
-            // using at most 7 probe sweeps per side (faster and finer than a fixed sweep).
+            // Antic-style CBF polling: binary-search to ~1/cbfSteps of a frame
+            // (default 100 steps/tick at 240 TPS = 24000 Hz).
             double lo = 0.0, hi = 1.0;
-            for (int iter = 0; iter < 7; ++iter) {
+            for (int iter = 0; iter < fracIters; ++iter) {
                 const double mid = (lo + hi) * 0.5;
                 m_fracShift = earlier ? -mid : mid;
                 if (checkRange(layer, job, baseline, axis, earlier, depth, checks)) {
