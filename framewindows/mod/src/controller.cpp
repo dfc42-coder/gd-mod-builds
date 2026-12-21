@@ -1,5 +1,7 @@
 #include "Controller.hpp"
 #include "Macro.hpp"
+#include "Precision.hpp"
+#include "Recorder.hpp"
 #include <fstream>
 #include <matjson.hpp>
 
@@ -38,6 +40,7 @@ void Controller::startLevel(PlayLayer* layer) {
     m_clearanceChecks = 0;
     m_scanChecks = 0;
     buildHUD();
+    buildPrecisionHUD();
     refreshLayout(layer);
     rebuildRingsFromResults();
 }
@@ -490,6 +493,7 @@ void Controller::afterJump(
     event.player2 = !isPlayer1;
     event.order = m_orderCounter++;
     m_events.push_back(event);
+    MacroRecorder::record(static_cast<int>(atFrame), down, static_cast<int>(button), !isPlayer1);
 
     if (button == PlayerButton::Jump && down) {
         ClickJob job;
@@ -697,6 +701,12 @@ void Controller::finishLevel(PlayLayer* layer) {
     dropSandbox(layer);
     clearRings();
 
+    bool anyPrecision = false;
+    for (int i = 0; i < wc_precision::kMetricCount; ++i) {
+        if (wc_precision::show(i)) { anyPrecision = true; break; }
+    }
+    if (anyPrecision && !m_results.empty()) wc_precision::start(m_results);
+
     clearSnaps();
 }
 
@@ -775,6 +785,7 @@ void Controller::beforeReset(PlayLayer* layer) {
     m_resetting = true;
 
     if (m_internalReset) return;
+    MacroRecorder::onReset();
     m_scanning = false;
     m_probing = false;
     m_probePlayer = nullptr;
@@ -832,6 +843,8 @@ void Controller::afterTick(PlayLayer* layer) {
     if (m_platformer) return;
 
     moveRings(layer);
+    updatePrecisionHUD(layer);
+    updateTimeline(layer);
     if (!m_hud && countersOn()) buildHUD();
 
     if (m_phase == Phase::Recording && !m_started &&

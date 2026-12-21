@@ -294,6 +294,12 @@ struct WindowResult {
     float posX = 0.f;
     float posY = 0.f;
     std::int64_t activationFrame = -1;
+    std::int64_t releaseFrame = -1;
+    int ifCount = 1;
+    double earlierWindow = 0.0;
+    double laterWindow = 0.0;
+    double releaseEarlier = 0.0;
+    double releaseLater = 0.0;
 };
 
 struct RingMarker {

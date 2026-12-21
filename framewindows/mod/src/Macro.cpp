@@ -61,10 +61,16 @@ void addScanDir(std::vector<std::filesystem::path>& out, std::filesystem::path c
         if (ec) break;
         if (!entry.is_regular_file(ec) || ec) continue;
         auto ext = lowerExt(entry.path());
-        if (ext == ".gdr2" || ext == ".gdr" || ext == ".txt" ||
-            ext == ".json" || ext == ".cml" || ext == ".slc") {
-            out.push_back(entry.path());
+        static const char* kMacroExts[] = {
+            ".gdr2", ".gdr", ".txt", ".json", ".cml", ".slc",
+            ".ttr", ".ttr2", ".ttr3", ".ttrl", ".echo", ".tcm",
+            ".re4", ".xd", ".scbf1", ".flp", ".ast"
+        };
+        bool known = false;
+        for (auto* e : kMacroExts) {
+            if (ext == e) { known = true; break; }
         }
+        if (known) out.push_back(entry.path());
     }
 }
 
@@ -572,7 +578,60 @@ bool loadFile(std::filesystem::path const& path, std::string* error) {
             }
             normalizeInputs(inputs);
         } else {
-            if (error) *error = "Unsupported macro format"; return false;
+            // Best-effort sniff for other text/JSON macro formats supported by
+            // other counters (.ttr/.ttr2/.ttr3/.echo/.xd/.scbf1/.flt/.ast...).
+            std::ifstream bf(path, std::ios::binary);
+            if (!bf) { if (error) *error = "Cannot open macro"; return false; }
+            std::stringstream buf; buf << bf.rdbuf();
+            std::string content = buf.str();
+            if (content.empty()) { if (error) *error = "Macro is empty"; return false; }
+            bool looksJson = false;
+            for (unsigned char c : content) {
+                if (c == ' ' || c == '\n' || c == '\r' || c == '\t') continue;
+                looksJson = (c == '{' || c == '[');
+                break;
+            }
+            if (looksJson) {
+                auto parsed = matjson::parse(content);
+                if (parsed.isOk()) {
+                    auto root = parsed.unwrap();
+                    bool handled = false;
+                    auto parseArr = [&](matjson::Value const& arr) {
+                        for (auto const& item : arr.asArray().unwrap()) {
+                            if (!item.isObject()) continue;
+                            int frame = 0;
+                            if (item.contains("frame")) frame = item["frame"].asInt().unwrapOr(0);
+                            else if (item.contains("f")) frame = item["f"].asInt().unwrapOr(0);
+                            else if (item.contains("timePosition")) frame = static_cast<int>(std::llround(item["timePosition"].asDouble().unwrapOr(0.0)));
+                            else continue;
+                            bool down = true;
+                            if (item.contains("down")) down = item["down"].asBool().unwrapOr(false);
+                            else if (item.contains("hold")) down = item["hold"].asBool().unwrapOr(false);
+                            else if (item.contains("isHold")) down = item["isHold"].asBool().unwrapOr(false);
+                            else if (item.contains("pressed")) down = item["pressed"].asBool().unwrapOr(false);
+                            bool p2 = item.contains("player2") ? item["player2"].asBool().unwrapOr(false)
+                                : (item.contains("isPlayer2") ? item["isPlayer2"].asBool().unwrapOr(false) : false);
+                            addScaled(inputs, frame, down, p2, 1, 240.0);
+                        }
+                    };
+                    if (root.isArray()) { parseArr(root); handled = true; }
+                    else if (root.isObject()) {
+                        for (char const* key : {"inputs", "events", "actions", "inputsList"}) {
+                            if (root.contains(key) && root[key].isArray()) { parseArr(root[key]); handled = true; break; }
+                        }
+                        if (!handled && root.contains("data") && root["data"].isArray()) {
+                            parseArr(root["data"]); handled = true;
+                        }
+                    }
+                    if (handled) normalizeInputs(inputs);
+                }
+            }
+            if (inputs.empty()) {
+                if (!parseText(path, inputs)) {
+                    if (error) *error = "Unsupported macro format"; return false;
+                }
+            }
+            format = ext.empty() ? "text" : ext.substr(1);
         }
 
         if (inputs.empty()) {
@@ -678,6 +737,98 @@ void tick(GJBaseGameLayer* base) {
         g_state.playing = false;
         Notification::create("Macro inputs finished; counting live windows", NotificationIcon::Success, 2.0f)->show();
     }
+}
+
+bool normalizeWithResults(std::vector<WindowResult> const& results, std::string* error) {
+    if (!g_state.loaded || g_state.inputs.empty()) {
+        if (error) *error = "No macro loaded";
+        return false;
+    }
+    auto inputs = g_state.inputs;
+    std::vector<bool> used(inputs.size(), false);
+    int shifted = 0;
+    for (auto const& r : results) {
+        if (r.player2) continue;
+        // Move press toward the centre of its valid window when we have the
+        // earlier/later split from the scanner.
+        if (r.pressWindow > 0.0 && (r.earlierWindow > 0.0 || r.laterWindow > 0.0)) {
+            int bestIdx = -1;
+            int bestDist = 1000000;
+            for (std::size_t i = 0; i < inputs.size(); ++i) {
+                if (used[i] || !inputs[i].down || inputs[i].player2) continue;
+                int d = std::abs(inputs[i].frame - static_cast<int>(r.frame));
+                if (d < bestDist && d <= 2) {
+                    bestDist = d;
+                    bestIdx = static_cast<int>(i);
+                }
+            }
+            if (bestIdx >= 0) {
+                int delta = static_cast<int>(std::llround((r.earlierWindow - r.laterWindow) * 0.5));
+                if (delta != 0) {
+                    inputs[static_cast<std::size_t>(bestIdx)].frame =
+                        std::max(0, inputs[static_cast<std::size_t>(bestIdx)].frame + delta);
+                    used[static_cast<std::size_t>(bestIdx)] = true;
+                    ++shifted;
+                }
+            }
+        }
+        if (r.releaseWindow > 0.0 && r.releaseFrame >= 0 &&
+            (r.releaseEarlier > 0.0 || r.releaseLater > 0.0)) {
+            int bestIdx = -1;
+            int bestDist = 1000000;
+            for (std::size_t i = 0; i < inputs.size(); ++i) {
+                if (used[i] || inputs[i].down || inputs[i].player2) continue;
+                int d = std::abs(inputs[i].frame - static_cast<int>(r.releaseFrame));
+                if (d < bestDist && d <= 2) {
+                    bestDist = d;
+                    bestIdx = static_cast<int>(i);
+                }
+            }
+            if (bestIdx >= 0) {
+                int delta = static_cast<int>(std::llround((r.releaseEarlier - r.releaseLater) * 0.5));
+                if (delta != 0) {
+                    inputs[static_cast<std::size_t>(bestIdx)].frame =
+                        std::max(0, inputs[static_cast<std::size_t>(bestIdx)].frame + delta);
+                    used[static_cast<std::size_t>(bestIdx)] = true;
+                    ++shifted;
+                }
+            }
+        }
+    }
+    normalizeInputs(inputs);
+    auto dir = std::filesystem::path(Mod::get()->getSaveDir().string()) / "imports";
+    std::error_code ec;
+    std::filesystem::create_directories(dir, ec);
+    auto path = dir / "normalized_macro.json";
+    auto arr = matjson::Value::array();
+    for (auto const& in : inputs) {
+        arr.push(matjson::makeObject({
+            {"frame", in.frame},
+            {"down", in.down},
+            {"button", in.button},
+            {"player2", in.player2},
+        }));
+    }
+    auto root = matjson::makeObject({
+        {"format", "window-counter-macro"},
+        {"version", 1},
+        {"count", static_cast<int>(inputs.size())},
+        {"inputs", arr},
+    });
+    std::ofstream f(path, std::ios::binary);
+    if (!f) {
+        if (error) *error = "Cannot write normalized macro";
+        return false;
+    }
+    f << root.dump(2);
+    f.close();
+    std::string err;
+    if (!loadFile(path, &err)) {
+        if (error) *error = err;
+        return false;
+    }
+    Notification::create(fmt::format("Normalized macro ({} events shifted)", shifted), NotificationIcon::Success, 2.2f)->show();
+    return true;
 }
 
 }

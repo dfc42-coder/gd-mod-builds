@@ -1,4 +1,6 @@
 #include "Controller.hpp"
+#include "Precision.hpp"
+#include "Rows.hpp"
 #include <cmath>
 #include <Geode/utils/string.hpp>
 #include <system_error>
@@ -70,8 +72,11 @@ void Controller::playSound(double frames) {
 
     auto* audio = FMODAudioEngine::get();
     if (!audio) return;
-    if (!m_soundsReady) loadSfx();
-    const auto filename = sfxPath(index);
+    std::string filename = wc_rows::audioFor(frames);
+    if (filename.empty()) {
+        if (!m_soundsReady) loadSfx();
+        filename = sfxPath(index);
+    }
     if (filename.empty()) return;
 
     const int channelID = audio->getNextChannelID();
@@ -135,7 +140,34 @@ void Controller::buildHUD() {
     m_level->addChild(root, 1000002);
     m_hud = root;
 
-    auto const buckets = bandsForPreset(windowMax());
+    std::vector<Band> buckets;
+    std::vector<cocos2d::ccColor3B> colors;
+    if (wc_rows::customEnabled()) {
+        for (auto const& p : wc_rows::presets()) {
+            if (!p.showInHud) continue;
+            std::string label = p.label;
+            if (label.empty()) {
+                label = p.minWindow == p.maxWindow
+                    ? fmt::format("{:.0f}", p.minWindow)
+                    : fmt::format("{:.0f}-{:.0f}", p.minWindow, p.maxWindow);
+            }
+            buckets.push_back({
+                static_cast<std::int64_t>(std::llround(p.minWindow)),
+                static_cast<std::int64_t>(std::llround(p.maxWindow)),
+                label
+            });
+            colors.push_back(p.color);
+        }
+    } else {
+        buckets = bandsForPreset(windowMax());
+        colors.reserve(buckets.size());
+        for (auto const& b : buckets) colors.push_back(ringColor(static_cast<double>(b.maxFrames)));
+    }
+    if (buckets.empty()) {
+        root->removeFromParentAndCleanup(true);
+        m_hud = nullptr;
+        return;
+    }
     m_counters.reserve(buckets.size());
 
     // Jade Counter look: no panel, colored bold rows with labels left and
@@ -145,7 +177,7 @@ void Controller::buildHUD() {
     for (std::size_t i = 0; i < buckets.size(); ++i) {
         auto const& bucket = buckets[i];
         const float y = -rowH * static_cast<float>(i);
-        const auto color = ringColor(static_cast<std::uint64_t>(bucket.maxFrames));
+        const auto color = i < colors.size() ? colors[i] : ringColor(static_cast<std::uint64_t>(bucket.maxFrames));
 
         if (auto* rangeLabel = cocos2d::CCLabelBMFont::create(
             fmt::format("{}:", bucket.label).c_str(), "bigFont.fnt"
@@ -194,6 +226,8 @@ void Controller::pulseHUD(double windowFrames) {
 }
 
 cocos2d::ccColor3B Controller::ringColor(double windowFrames) const {
+    cocos2d::ccColor3B custom{255, 255, 255};
+    if (wc_rows::colorFor(windowFrames, custom)) return custom;
     static const cocos2d::ccColor3B kPalette[] = {
         {0xFF, 0x3B, 0x5C}, // 0 red/pink
         {0xFF, 0x4D, 0x6A}, // 0-1 red/pink
@@ -238,7 +272,9 @@ cocos2d::CCNode* Controller::newRing(double windowFrames) {
 
     const auto text = windowFrames <= 0.0
         ? std::string("X")
-        : fmt::format("{:.3f}", windowFrames);
+        : (Mod::get()->getSettingValue<bool>("show-ms")
+            ? fmt::format("{:.3f} ({:.1f}ms)", windowFrames, windowFrames * 1000.0 / 240.0)
+            : fmt::format("{:.3f}", windowFrames));
     if (auto* label = cocos2d::CCLabelBMFont::create(text.c_str(), "bigFont.fnt")) {
         label->setAnchorPoint({1.f, .5f});
         label->setPosition({-14.f, 0.f});
@@ -314,6 +350,183 @@ void Controller::addRing(
 
     if (mergeSound && soundFrames > 0) {
         playSound(static_cast<double>(soundFrames));
+    }
+}
+
+}
+
+namespace frame_windows {
+
+void Controller::clearPrecisionHUD() {
+    for (auto*& lbl : m_precisionLabels) lbl = nullptr;
+    m_precisionProgress = nullptr;
+    if (m_precisionHud) {
+        if (m_precisionHud->getParent()) m_precisionHud->removeFromParentAndCleanup(true);
+        m_precisionHud = nullptr;
+    }
+}
+
+void Controller::buildPrecisionHUD() {
+    clearPrecisionHUD();
+    if (!m_level) return;
+    bool any = false;
+    for (int i = 0; i < wc_precision::kMetricCount; ++i) {
+        if (wc_precision::show(i)) { any = true; break; }
+    }
+    if (!any && !wc_precision::calculating() && !wc_precision::dirty()) return;
+
+    auto* root = cocos2d::CCNode::create();
+    if (!root) return;
+    root->setPosition({9.f, 10.f});
+    root->setID("window-counter-precision-hud"_spr);
+    m_level->addChild(root, 1000002);
+    m_precisionHud = root;
+
+    int row = 0;
+    for (int i = 0; i < wc_precision::kMetricCount; ++i) {
+        if (!wc_precision::show(i)) continue;
+        auto* lbl = cocos2d::CCLabelBMFont::create(
+            fmt::format("{}: --", wc_precision::metricName(i)).c_str(), "bigFont.fnt");
+        if (!lbl) continue;
+        lbl->setAnchorPoint({0.f, 0.f});
+        lbl->setPosition({0.f, static_cast<float>(row) * 12.f});
+        lbl->setScale(0.3f);
+        lbl->setColor({255, 255, 255});
+        lbl->setOpacity(220);
+        root->addChild(lbl);
+        m_precisionLabels[static_cast<std::size_t>(i)] = lbl;
+        ++row;
+    }
+    m_precisionProgress = cocos2d::CCLabelBMFont::create("", "bigFont.fnt");
+    if (m_precisionProgress) {
+        m_precisionProgress->setAnchorPoint({0.f, 0.f});
+        m_precisionProgress->setPosition({0.f, static_cast<float>(row) * 12.f});
+        m_precisionProgress->setScale(0.28f);
+        m_precisionProgress->setColor({255, 220, 120});
+        m_precisionProgress->setOpacity(200);
+        root->addChild(m_precisionProgress);
+    }
+}
+
+void Controller::refreshPrecisionHUD() {
+    buildPrecisionHUD();
+}
+
+void Controller::updatePrecisionHUD(PlayLayer* layer) {
+    if (!layer || layer != m_level) return;
+    bool any = false;
+    for (int i = 0; i < wc_precision::kMetricCount; ++i) {
+        if (wc_precision::show(i)) { any = true; break; }
+    }
+    if (!any && !wc_precision::calculating() && !wc_precision::dirty()) {
+        if (m_precisionHud) clearPrecisionHUD();
+        return;
+    }
+    if (!m_precisionHud) buildPrecisionHUD();
+    if (!m_precisionHud) return;
+    if (m_precisionProgress) {
+        if (wc_precision::calculating()) {
+            m_precisionProgress->setString(fmt::format("Calculating L*... {:.0f}%", wc_precision::progress()).c_str());
+        } else if (wc_precision::dirty()) {
+            m_precisionProgress->setString("L* dirty (Calc in menu)");
+        } else {
+            m_precisionProgress->setString("");
+        }
+    }
+    std::array<double, wc_precision::kMetricCount> values{};
+    auto ok = wc_precision::valuesAtFrame(static_cast<int>(rawFrame(layer)), values);
+    for (int i = 0; i < wc_precision::kMetricCount; ++i) {
+        auto* lbl = m_precisionLabels[static_cast<std::size_t>(i)];
+        if (!lbl) continue;
+        std::string text = fmt::format("{}: {}", wc_precision::metricName(i),
+            ok[i] ? wc_precision::formatValue(i, values[i]) : std::string("--"));
+        lbl->setString(text.c_str());
+    }
+}
+
+void Controller::clearTimeline() {
+    m_timelineDraw = nullptr;
+    m_timelineLabel = nullptr;
+    if (m_timelineNode) {
+        if (m_timelineNode->getParent()) m_timelineNode->removeFromParentAndCleanup(true);
+        m_timelineNode = nullptr;
+    }
+}
+
+void Controller::refreshTimeline() {
+    if (!Mod::get()->getSettingValue<bool>("show-timeline")) clearTimeline();
+}
+
+void Controller::updateTimeline(PlayLayer* layer) {
+    if (!layer || layer != m_level) return;
+    if (!Mod::get()->getSettingValue<bool>("show-timeline")) {
+        if (m_timelineNode) clearTimeline();
+        return;
+    }
+    if (!m_timelineNode) {
+        auto* node = cocos2d::CCNode::create();
+        if (!node) return;
+        auto win = cocos2d::CCDirector::sharedDirector()->getWinSize();
+        node->setPosition({win.width / 2.f, 58.f});
+        node->setID("window-counter-timeline"_spr);
+        auto* bg = cocos2d::CCDrawNode::create();
+        if (bg) {
+            cocos2d::ccColor4F fill{0.f, 0.f, 0.f, 0.35f};
+            cocos2d::ccColor4F border{1.f, 1.f, 1.f, 0.25f};
+            bg->drawSegment({-150.f, -4.f}, {150.f, -4.f}, 2.f, fill);
+            bg->drawSegment({-150.f, 26.f}, {150.f, 26.f}, 2.f, fill);
+            bg->drawSegment({-150.f, -4.f}, {-150.f, 26.f}, 1.f, border);
+            bg->drawSegment({150.f, -4.f}, {150.f, 26.f}, 1.f, border);
+            node->addChild(bg, 0);
+        }
+        m_timelineDraw = cocos2d::CCDrawNode::create();
+        if (m_timelineDraw) {
+            m_timelineDraw->setPosition({0.f, 0.f});
+            node->addChild(m_timelineDraw, 1);
+        }
+        m_timelineLabel = cocos2d::CCLabelBMFont::create("", "bigFont.fnt");
+        if (m_timelineLabel) {
+            m_timelineLabel->setPosition({0.f, 34.f});
+            m_timelineLabel->setScale(0.28f);
+            m_timelineLabel->setOpacity(200);
+            node->addChild(m_timelineLabel, 2);
+        }
+        layer->addChild(node, 1000001);
+        m_timelineNode = node;
+    }
+    if (!m_timelineDraw) return;
+    m_timelineDraw->clear();
+
+    const auto now = static_cast<std::int64_t>(rawFrame(layer));
+    constexpr float halfWidth = 140.f;
+    constexpr float lineH = 22.f;
+    const double visibleHalf = 120.0;
+    const float pxPerFrame = static_cast<float>(halfWidth / visibleHalf);
+    std::int64_t minF = now - static_cast<std::int64_t>(visibleHalf);
+    std::int64_t maxF = now + static_cast<std::int64_t>(visibleHalf);
+
+    bool hit = false;
+    WindowResult const* hitResult = nullptr;
+    for (auto const& r : m_results) {
+        if (r.frame < minF || r.frame > maxF) continue;
+        const float x = static_cast<float>(r.frame - now) * pxPerFrame;
+        double fw = r.pressWindow > 0 ? r.pressWindow : r.releaseWindow;
+        auto color3 = ringColor(fw <= 0 ? 0.0 : fw);
+        cocos2d::ccColor4F col{color3.r / 255.f, color3.g / 255.f, color3.b / 255.f, 1.f};
+        if (r.frame == now) { hit = true; hitResult = &r; }
+        m_timelineDraw->drawSegment({x, 0.f}, {x, lineH}, r.frame == now ? 1.4f : 0.8f, col);
+    }
+    // Current frame cursor
+    m_timelineDraw->drawSegment({0.f, -2.f}, {0.f, lineH + 2.f}, 1.0f, cocos2d::ccColor4F{1.f, 1.f, 1.f, 0.85f});
+    if (m_timelineLabel) {
+        if (hit && hitResult) {
+            double fw = hitResult->pressWindow > 0 ? hitResult->pressWindow : hitResult->releaseWindow;
+            std::string extra = Mod::get()->getSettingValue<bool>("show-ms")
+                ? fmt::format(" ({:.1f}ms)", fw * 1000.0 / 240.0) : "";
+            m_timelineLabel->setString(fmt::format("Frame {}  Window {:.2f}f{}", hitResult->frame, fw, extra).c_str());
+        } else {
+            m_timelineLabel->setString(fmt::format("Frame {}", now).c_str());
+        }
     }
 }
 

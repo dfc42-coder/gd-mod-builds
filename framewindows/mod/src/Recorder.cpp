@@ -1,0 +1,110 @@
+#include "Recorder.hpp"
+#include <Geode/Geode.hpp>
+#include <Geode/ui/Notification.hpp>
+#include <matjson.hpp>
+#include <fstream>
+#include <algorithm>
+#include <filesystem>
+
+using namespace geode::prelude;
+
+namespace MacroRecorder {
+namespace {
+bool g_recording = false;
+std::vector<MacroInput> g_inputs;
+}
+
+void reset() { g_inputs.clear(); }
+void start() {
+    g_inputs.clear();
+    g_recording = true;
+    Notification::create("Macro recording started", NotificationIcon::Info, 1.5f)->show();
+}
+void stop() {
+    if (!g_recording) return;
+    g_recording = false;
+    Notification::create(fmt::format("Macro recording stopped ({} inputs)", g_inputs.size()),
+                         NotificationIcon::Success, 2.0f)->show();
+}
+void onReset() {
+    if (!g_recording) return;
+    g_inputs.clear();
+}
+bool recording() { return g_recording; }
+bool hasRecording() { return !g_inputs.empty(); }
+void record(int frame, bool down, int button, bool player2) {
+    if (!g_recording) return;
+    MacroInput in;
+    in.frame = std::max(0, frame);
+    in.down = down;
+    in.button = button > 0 ? button : 1;
+    in.player2 = player2;
+    g_inputs.push_back(in);
+}
+std::size_t count() { return g_inputs.size(); }
+std::vector<MacroInput> const& inputs() { return g_inputs; }
+
+std::string defaultPath() {
+    auto dir = std::filesystem::path(Mod::get()->getSaveDir().string()) / "imports";
+    std::error_code ec;
+    std::filesystem::create_directories(dir, ec);
+    return (dir / "recorded_macro.json").string();
+}
+
+bool save(std::filesystem::path const& path, std::string* error) {
+    try {
+        std::error_code ec;
+        if (path.has_parent_path()) std::filesystem::create_directories(path.parent_path(), ec);
+        auto ext = path.extension().string();
+        std::transform(ext.begin(), ext.end(), ext.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+        if (ext == ".txt") {
+            std::ofstream f(path);
+            if (!f) { if (error) *error = "Cannot open txt"; return false; }
+            for (auto const& in : g_inputs) {
+                f << in.frame << "," << (in.down ? 1 : 0) << "," << (in.player2 ? 1 : 0) << "\n";
+            }
+            return f.good();
+        }
+        auto arr = matjson::Value::array();
+        for (auto const& in : g_inputs) {
+            arr.push(matjson::makeObject({
+                {"frame", in.frame},
+                {"down", in.down},
+                {"button", in.button},
+                {"player2", in.player2},
+            }));
+        }
+        auto root = matjson::makeObject({
+            {"format", "window-counter-macro"},
+            {"version", 1},
+            {"count", static_cast<int>(g_inputs.size())},
+            {"inputs", arr},
+        });
+        std::ofstream f(path, std::ios::binary);
+        if (!f) { if (error) *error = "Cannot open json"; return false; }
+        f << root.dump(2);
+        return f.good();
+    } catch (std::exception const& e) {
+        if (error) *error = e.what();
+        return false;
+    }
+}
+
+bool saveDefault(std::string* error) {
+    if (g_inputs.empty()) {
+        if (error) *error = "Nothing recorded";
+        return false;
+    }
+    auto path = defaultPath();
+    bool ok = save(path, error);
+    if (ok) {
+        std::string err;
+        if (MacroPlayback::loadFile(path, &err)) {
+            Notification::create(fmt::format("Saved macro: {} ({} inputs)", path, g_inputs.size()),
+                                 NotificationIcon::Success, 2.0f)->show();
+        }
+    }
+    return ok;
+}
+
+}

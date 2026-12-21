@@ -20,6 +20,13 @@ public:
     void clearRings();
     bool countersOn() const;
     void buildHUD();
+    void buildPrecisionHUD();
+    void refreshPrecisionHUD();
+    void clearPrecisionHUD();
+    void updatePrecisionHUD(PlayLayer* layer);
+    void updateTimeline(PlayLayer* layer);
+    void clearTimeline();
+    void refreshTimeline();
     bool soundsOn() const;
 
     bool batching() const;
@@ -65,6 +72,14 @@ public:
     bool importResults(bool notify = true);
     void clearResults();
     void rebuildRingsFromResults();
+    std::vector<std::string> sessionNames() const;
+    bool saveSession(std::string const& name, bool notify = true);
+    bool loadSession(std::string const& name, bool notify = true);
+    bool deleteSession(std::string const& name, bool notify = true);
+    std::string compareSession(std::string const& name) const;
+    bool exportFwc(std::string const& filename = "window_counter_results.fwc", bool notify = true);
+    bool importFwc(std::string const& filename = "window_counter_results.fwc", bool notify = true);
+    std::string resultsSummary() const;
     std::uint64_t edgeRechecks() const { return m_edgeRechecks; }
     std::uint64_t validationRetries() const { return m_validationRetries; }
     std::uint64_t gapDetections() const { return m_gapDetections; }
@@ -269,7 +284,9 @@ private:
         ScanAxis axis,
         double& windowFrames,
         std::uint64_t& checks,
-        bool& hitLimit
+        bool& hitLimit,
+        double* earlierOut = nullptr,
+        double* laterOut = nullptr
     );
     bool scanClick(PlayLayer* layer, ClickJob& job);
     void bindLayer(PlayLayer* layer);
@@ -456,6 +473,12 @@ private:
     bool m_hiddenWorld = false;
     bool m_objectsVisible = true;
     std::string m_notes;
+    cocos2d::CCNode* m_precisionHud = nullptr;
+    std::array<cocos2d::CCLabelBMFont*, 8> m_precisionLabels{};
+    cocos2d::CCLabelBMFont* m_precisionProgress = nullptr;
+    cocos2d::CCNode* m_timelineNode = nullptr;
+    cocos2d::CCDrawNode* m_timelineDraw = nullptr;
+    cocos2d::CCLabelBMFont* m_timelineLabel = nullptr;
     bool m_loadedSession = false;
     int m_checkRepeats = 1;
     std::uint64_t m_edgeRechecks = 0;

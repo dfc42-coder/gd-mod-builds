@@ -1,10 +1,17 @@
 #include "Controller.hpp"
 #include "UI.hpp"
 #include "Macro.hpp"
+#include "Precision.hpp"
+#include "Recorder.hpp"
+#include "Rows.hpp"
+#include "AutoPath.hpp"
 #include <Geode/ui/Notification.hpp>
 #include <Geode/ui/Popup.hpp>
 #include <Geode/ui/TextInput.hpp>
 #include <functional>
+#include <algorithm>
+#include <filesystem>
+#include <utility>
 using namespace geode::prelude;
 using namespace cocos2d;
 
@@ -145,6 +152,152 @@ public:
     }
 };
 
+class PrecisionParamsPopup : public geode::Popup {
+protected:
+    std::array<geode::TextInput*, 6> m_inputs{};
+    bool init() {
+        if (!Popup::init(360.f, 280.f, "GJ_square02.png")) return false;
+        this->setTitle("L* Calculation Settings");
+        auto size = m_mainLayer->getContentSize();
+        auto& p = wc_precision::params();
+        static const char* labels[6] = {"TPS", "Respawn (s)", "Target (s)", "kT (Nerve)", "kU (Fatigue)", "kC (CPS)"};
+        static const char* filters[6] = {"0123456789.", "0123456789.", "0123456789.", "0123456789.eE-+", "0123456789.eE-+", "0123456789.eE-+"};
+        double vals[6] = {p.fps, p.respawnTime, p.targetTime, p.kT, p.kU, p.kC};
+        float y = size.height - 38.f;
+        for (int i = 0; i < 6; ++i) {
+            auto* lbl = CCLabelBMFont::create(labels[i], "bigFont.fnt");
+            lbl->setAnchorPoint({0.f, 0.5f});
+            lbl->setPosition({28.f, y});
+            lbl->setScale(0.34f);
+            lbl->setColor({220, 225, 240});
+            m_mainLayer->addChild(lbl);
+            auto* input = geode::TextInput::create(185.f, labels[i]);
+            input->setPosition({size.width - 110.f, y});
+            input->setScale(0.62f);
+            input->setFilter(filters[i]);
+            input->setString(fmt::format("{}", vals[i]));
+            m_mainLayer->addChild(input);
+            m_inputs[i] = input;
+            y -= 29.f;
+        }
+        auto* menu = CCMenu::create();
+        menu->setPosition({0.f, 0.f});
+        auto* saveSpr = ButtonSprite::create("Save");
+        saveSpr->setScale(0.56f);
+        auto* saveBtn = CCMenuItemSpriteExtra::create(
+            saveSpr, this, menu_selector(PrecisionParamsPopup::onSave));
+        saveBtn->setPosition({size.width / 2.f - 58.f, 27.f});
+        menu->addChild(saveBtn);
+        auto* defSpr = ButtonSprite::create("Defaults");
+        defSpr->setScale(0.56f);
+        auto* defBtn = CCMenuItemSpriteExtra::create(
+            defSpr, this, menu_selector(PrecisionParamsPopup::onDefaults));
+        defBtn->setPosition({size.width / 2.f + 58.f, 27.f});
+        menu->addChild(defBtn);
+        m_mainLayer->addChild(menu);
+        return true;
+    }
+    static double parse(std::string const& s, double fallback) {
+        try { return std::stod(s); } catch (...) { return fallback; }
+    }
+    void onSave(CCObject*) {
+        auto& p = wc_precision::params();
+        if (m_inputs[0]) p.fps = std::clamp(parse(m_inputs[0]->getString(), p.fps), 1.0, 1000.0);
+        if (m_inputs[1]) p.respawnTime = std::max(0.0, parse(m_inputs[1]->getString(), p.respawnTime));
+        if (m_inputs[2]) p.targetTime = std::max(1.0, parse(m_inputs[2]->getString(), p.targetTime));
+        if (m_inputs[3]) p.kT = std::max(0.0, parse(m_inputs[3]->getString(), p.kT));
+        if (m_inputs[4]) p.kU = std::max(0.0, parse(m_inputs[4]->getString(), p.kU));
+        if (m_inputs[5]) p.kC = std::max(0.0, parse(m_inputs[5]->getString(), p.kC));
+        wc_precision::save();
+        wc_precision::markDirty();
+        this->onClose(nullptr);
+    }
+    void onDefaults(CCObject*) {
+        wc_precision::resetDefaults();
+        this->onClose(nullptr);
+    }
+public:
+    static PrecisionParamsPopup* create() {
+        auto ret = new PrecisionParamsPopup();
+        if (ret && ret->init()) { ret->autorelease(); return ret; }
+        delete ret;
+        return nullptr;
+    }
+};
+
+class RowEditPopup : public geode::Popup {
+protected:
+    std::array<geode::TextInput*, 4> m_inputs{};
+    std::size_t m_index = 0;
+    bool init(std::size_t index) {
+        if (!Popup::init(370.f, 250.f, "GJ_square02.png")) return false;
+        m_index = index;
+        this->setTitle("Edit Counter Row");
+        auto size = m_mainLayer->getContentSize();
+        wc_rows::load();
+        auto& presets = wc_rows::presets();
+        if (index >= presets.size()) return false;
+        auto const p = presets[index];
+        static const char* labels[4] = {"Label", "Min Window", "Max Window", "Audio Path"};
+        std::string values[4] = {
+            p.label,
+            fmt::format("{}", p.minWindow),
+            fmt::format("{}", p.maxWindow),
+            p.audioPath,
+        };
+        float y = size.height - 42.f;
+        for (int i = 0; i < 4; ++i) {
+            auto* lbl = CCLabelBMFont::create(labels[i], "bigFont.fnt");
+            lbl->setAnchorPoint({0.f, 0.5f});
+            lbl->setPosition({24.f, y});
+            lbl->setScale(0.32f);
+            lbl->setColor({220, 225, 240});
+            m_mainLayer->addChild(lbl);
+            auto* input = geode::TextInput::create(225.f, labels[i]);
+            input->setPosition({size.width - 135.f, y});
+            input->setScale(0.62f);
+            input->setString(values[i]);
+            m_mainLayer->addChild(input);
+            m_inputs[i] = input;
+            y -= 40.f;
+        }
+        auto* menu = CCMenu::create();
+        menu->setPosition({0.f, 0.f});
+        auto* saveSpr = ButtonSprite::create("Save");
+        saveSpr->setScale(0.56f);
+        auto* saveBtn = CCMenuItemSpriteExtra::create(
+            saveSpr, this, menu_selector(RowEditPopup::onSave));
+        saveBtn->setPosition({size.width / 2.f, 28.f});
+        menu->addChild(saveBtn);
+        m_mainLayer->addChild(menu);
+        return true;
+    }
+    void onSave(CCObject*) {
+        wc_rows::load();
+        auto& presets = wc_rows::presets();
+        if (m_index >= presets.size()) { this->onClose(nullptr); return; }
+        auto& p = presets[m_index];
+        if (m_inputs[0]) p.label = m_inputs[0]->getString();
+        auto toDouble = [](std::string const& text, double fallback) {
+            try { return std::stod(text); } catch (...) { return fallback; }
+        };
+        if (m_inputs[1]) p.minWindow = std::max(0.0, toDouble(m_inputs[1]->getString(), p.minWindow));
+        if (m_inputs[2]) p.maxWindow = std::max(0.0, toDouble(m_inputs[2]->getString(), p.maxWindow));
+        if (p.maxWindow < p.minWindow) std::swap(p.minWindow, p.maxWindow);
+        if (m_inputs[3]) p.audioPath = m_inputs[3]->getString();
+        wc_rows::save();
+        frame_windows::Controller::get().buildHUD();
+        this->onClose(nullptr);
+    }
+public:
+    static RowEditPopup* create(std::size_t index) {
+        auto ret = new RowEditPopup();
+        if (ret && ret->init(index)) { ret->autorelease(); return ret; }
+        delete ret;
+        return nullptr;
+    }
+};
+
 // xDBot-style 3-panel menu: left top "Frame Windows", left bottom "Optimization",
 // right "Settings" with GD checkboxes and paged rows.
 class FrameWindowsPopup : public geode::Popup {
@@ -159,7 +312,10 @@ protected:
     ButtonSprite* m_pageMaxSpr = nullptr;
     int m_editIndex = 0;
     bool m_editRelease = false;
-    static constexpr int kPageCount = 6;
+    int m_sessionIndex = 0;
+    int m_rowIndex = 0;
+    std::string m_compareText = "";
+    static constexpr int kPageCount = 10;
 
     static CCLabelBMFont* label(CCNode* parent, const char* text, const char* font, float scale, CCPoint pos, CCPoint anchor = {0.5f, 0.5f}, GLubyte opacity = 255) {
         auto* l = CCLabelBMFont::create(text, font);
@@ -238,6 +394,20 @@ protected:
         return t;
     }
 
+    CCMenuItemToggler* pageMetricToggle(int metric, const char* text, CCPoint labelPos, CCPoint togglePos) {
+        pageLabelRow(text, labelPos, 0.3f);
+        auto* on = CCSprite::createWithSpriteFrameName("GJ_checkOn_001.png");
+        auto* off = CCSprite::createWithSpriteFrameName("GJ_checkOff_001.png");
+        auto* t = CCMenuItemToggler::create(off, on, this, menu_selector(FrameWindowsPopup::onPrecisionToggle));
+        t->setPosition(togglePos);
+        t->setScale(0.5f);
+        t->toggle(wc_precision::show(metric));
+        t->setTag(metric);
+        m_root->addChild(t);
+        m_pageNodes.push_back(t);
+        return t;
+    }
+
     void onToggle(CCObject* sender) {
         auto* t = typeinfo_cast<CCMenuItemToggler*>(sender);
         if (!t) return;
@@ -251,6 +421,8 @@ protected:
             frame_windows::Controller::get().refreshLayout(PlayLayer::get());
             frame_windows::Controller::get().buildHUD();
         }
+        if (id == "show-timeline") frame_windows::Controller::get().refreshTimeline();
+        if (id == "show-ms") frame_windows::Controller::get().buildHUD();
         syncToggles();
     }
 
@@ -409,6 +581,331 @@ protected:
         if (auto* p = NoteEditPopup::create(static_cast<std::size_t>(m_editIndex), false, initial)) p->show();
     }
 
+    void onPrecisionToggle(CCObject* sender) {
+        auto* t = typeinfo_cast<CCMenuItemToggler*>(sender);
+        if (!t) return;
+        int metric = t->getTag();
+        wc_precision::setShow(metric, !t->isToggled());
+        frame_windows::Controller::get().refreshPrecisionHUD();
+    }
+    void onCalcPrecision(CCObject*) {
+        auto& c = frame_windows::Controller::get();
+        wc_precision::start(c.results());
+        c.refreshPrecisionHUD();
+        updatePage();
+    }
+    void onResetPrecision(CCObject*) {
+        wc_precision::resetDefaults();
+        frame_windows::Controller::get().refreshPrecisionHUD();
+        updatePage();
+    }
+    void onPrecisionParams(CCObject*) {
+        if (auto* p = PrecisionParamsPopup::create()) p->show();
+    }
+    void onRecordStart(CCObject*) {
+        MacroRecorder::start();
+        updatePage();
+    }
+    void onRecordStop(CCObject*) {
+        MacroRecorder::stop();
+        updatePage();
+    }
+    void onRecordSave(CCObject*) {
+        std::string err;
+        if (!MacroRecorder::saveDefault(&err)) {
+            Notification::create("Save failed: " + err, NotificationIcon::Error, 2.0f)->show();
+        }
+        updatePage();
+    }
+    void onRecordSaveTxt(CCObject*) {
+        auto dir = std::filesystem::path(Mod::get()->getSaveDir().string()) / "imports" / "recorded_macro.txt";
+        std::string err;
+        if (!MacroRecorder::save(dir, &err)) {
+            Notification::create("Save failed: " + err, NotificationIcon::Error, 2.0f)->show();
+        } else {
+            Notification::create("Saved imports/recorded_macro.txt", NotificationIcon::Success, 2.0f)->show();
+        }
+    }
+    void onLoadNewest(CCObject*) {
+        std::string err;
+        if (!MacroPlayback::loadLatest(&err)) {
+            Notification::create("Load failed: " + err, NotificationIcon::Error, 2.0f)->show();
+        }
+        updatePage();
+    }
+    void onPlayLoaded(CCObject*) {
+        this->onClose(nullptr);
+        MacroPlayback::start();
+    }
+    void onAutoPath(CCObject*) {
+        auto* pl = PlayLayer::get();
+        AutoPath::start(pl ? pl->m_level : nullptr);
+        updatePage();
+    }
+    void onAutoPathStop(CCObject*) {
+        AutoPath::stop();
+        updatePage();
+    }
+    void onNormalizeMacro(CCObject*) {
+        auto& c = frame_windows::Controller::get();
+        std::string err;
+        if (!MacroPlayback::normalizeWithResults(c.results(), &err)) {
+            Notification::create("Normalize failed: " + err, NotificationIcon::Error, 2.2f)->show();
+        }
+        updatePage();
+    }
+    void onExportFwc(CCObject*) {
+        frame_windows::Controller::get().exportFwc();
+    }
+    void onImportFwc(CCObject*) {
+        frame_windows::Controller::get().importFwc();
+        updatePage();
+    }
+    std::string currentSessionName() {
+        auto names = frame_windows::Controller::get().sessionNames();
+        if (names.empty()) return "";
+        if (m_sessionIndex < 0) m_sessionIndex = 0;
+        m_sessionIndex %= static_cast<int>(names.size());
+        return names[static_cast<std::size_t>(m_sessionIndex)];
+    }
+    void onSessionPrev(CCObject*) {
+        auto names = frame_windows::Controller::get().sessionNames();
+        if (names.empty()) return;
+        m_sessionIndex = (m_sessionIndex + static_cast<int>(names.size()) - 1) % static_cast<int>(names.size());
+        updatePage();
+    }
+    void onSessionNext(CCObject*) {
+        auto names = frame_windows::Controller::get().sessionNames();
+        if (names.empty()) return;
+        m_sessionIndex = (m_sessionIndex + 1) % static_cast<int>(names.size());
+        updatePage();
+    }
+    void onSessionSave(CCObject*) {
+        auto c = &frame_windows::Controller::get();
+        auto names = c->sessionNames();
+        int nextId = 1;
+        for (int i = 0; i < 100; ++i) {
+            std::string candidate = fmt::format("session_{}", nextId);
+            if (std::find(names.begin(), names.end(), candidate) == names.end()) break;
+            ++nextId;
+        }
+        std::string name = fmt::format("session_{}", nextId);
+        c->saveSession(name);
+        m_sessionIndex = static_cast<int>(c->sessionNames().size()) - 1;
+        updatePage();
+    }
+    void onSessionLoad(CCObject*) {
+        auto name = currentSessionName();
+        if (!name.empty()) frame_windows::Controller::get().loadSession(name);
+        updatePage();
+    }
+    void onSessionDelete(CCObject*) {
+        auto name = currentSessionName();
+        if (!name.empty()) frame_windows::Controller::get().deleteSession(name);
+        m_sessionIndex = 0;
+        updatePage();
+    }
+    void onSessionCompare(CCObject*) {
+        auto name = currentSessionName();
+        if (!name.empty()) m_compareText = frame_windows::Controller::get().compareSession(name);
+        updatePage();
+    }
+
+    void onRowToggle(CCObject* sender) {
+        auto* t = typeinfo_cast<CCMenuItemToggler*>(sender);
+        if (!t) return;
+        bool value = !t->isToggled();
+        if (t->getTag() == 0) {
+            wc_rows::setCustomEnabled(value);
+        } else {
+            wc_rows::load();
+            auto& presets = wc_rows::presets();
+            if (m_rowIndex >= 0 && static_cast<std::size_t>(m_rowIndex) < presets.size()) {
+                presets[static_cast<std::size_t>(m_rowIndex)].showInHud = value;
+                wc_rows::save();
+            }
+        }
+        frame_windows::Controller::get().buildHUD();
+        updatePage();
+    }
+    void clampRowIndex() {
+        wc_rows::load();
+        int n = static_cast<int>(wc_rows::presets().size());
+        if (n <= 0) { m_rowIndex = 0; return; }
+        m_rowIndex = ((m_rowIndex % n) + n) % n;
+    }
+    void onRowPrev(CCObject*) { --m_rowIndex; clampRowIndex(); updatePage(); }
+    void onRowNext(CCObject*) { ++m_rowIndex; clampRowIndex(); updatePage(); }
+    void onRowAdd(CCObject*) {
+        wc_rows::load();
+        wc_rows::addPreset(1.0, 1.0);
+        m_rowIndex = static_cast<int>(wc_rows::presets().size()) - 1;
+        clampRowIndex();
+        frame_windows::Controller::get().buildHUD();
+        updatePage();
+    }
+    void onRowDel(CCObject*) {
+        wc_rows::load();
+        if (m_rowIndex >= 0 && static_cast<std::size_t>(m_rowIndex) < wc_rows::presets().size()) {
+            wc_rows::removePreset(static_cast<std::size_t>(m_rowIndex));
+        }
+        clampRowIndex();
+        frame_windows::Controller::get().buildHUD();
+        updatePage();
+    }
+    void onRowEdit(CCObject*) {
+        clampRowIndex();
+        if (wc_rows::presets().empty()) return;
+        if (auto* p = RowEditPopup::create(static_cast<std::size_t>(m_rowIndex))) p->show();
+    }
+    void onRowColor(CCObject*) {
+        clampRowIndex();
+        wc_rows::load();
+        auto& presets = wc_rows::presets();
+        if (m_rowIndex < 0 || static_cast<std::size_t>(m_rowIndex) >= presets.size()) return;
+        static const cocos2d::ccColor3B palette[] = {
+            {255,255,255},{255,80,90},{255,160,40},{255,230,70},{100,230,120},
+            {60,200,255},{110,120,255},{200,100,255},{255,110,200}
+        };
+        auto& p = presets[static_cast<std::size_t>(m_rowIndex)];
+        int idx = 0;
+        for (int i = 0; i < 9; ++i) {
+            if (p.color.r == palette[i].r && p.color.g == palette[i].g && p.color.b == palette[i].b) {
+                idx = i;
+                break;
+            }
+        }
+        p.color = palette[(idx + 1) % 9];
+        wc_rows::save();
+        frame_windows::Controller::get().buildHUD();
+        updatePage();
+    }
+    void onRowReset(CCObject*) {
+        wc_rows::resetDefaults();
+        m_rowIndex = 0;
+        frame_windows::Controller::get().buildHUD();
+        updatePage();
+    }
+
+    void buildRowsPage() {
+        wc_rows::load();
+        auto& presets = wc_rows::presets();
+        clampRowIndex();
+        std::string info = "No rows";
+        if (!presets.empty()) {
+            auto const& p = presets[static_cast<std::size_t>(m_rowIndex)];
+            info = fmt::format("Rows: {} | #{}: {} [{:.2g}-{:.2g}] {}",
+                wc_rows::customEnabled() ? "CUSTOM" : "JADE",
+                m_rowIndex + 1, p.label, p.minWindow, p.maxWindow, p.label.empty() ? "-" : "ok");
+        }
+        pageLabelRow(info.c_str(), {19.f, 76.5f}, 0.28f);
+        pageButton("Prev", {24.f, 47.5f}, menu_selector(FrameWindowsPopup::onRowPrev), 0.34f);
+        pageButton("Next", {75.f, 47.5f}, menu_selector(FrameWindowsPopup::onRowNext), 0.34f);
+        pageButton("Add", {126.f, 47.5f}, menu_selector(FrameWindowsPopup::onRowAdd), 0.34f);
+        pageButton("Del", {177.f, 47.5f}, menu_selector(FrameWindowsPopup::onRowDel), 0.34f);
+
+        pageLabelRow("Custom Rows:", {19.f, 18.5f}, 0.3f);
+        auto* on = CCSprite::createWithSpriteFrameName("GJ_checkOn_001.png");
+        auto* off = CCSprite::createWithSpriteFrameName("GJ_checkOff_001.png");
+        auto* customT = CCMenuItemToggler::create(off, on, this, menu_selector(FrameWindowsPopup::onRowToggle));
+        customT->setPosition({108.f, 18.5f});
+        customT->setScale(0.5f);
+        customT->toggle(wc_rows::customEnabled());
+        customT->setTag(0);
+        m_root->addChild(customT);
+        m_pageNodes.push_back(customT);
+        pageLabelRow("Show Row:", {135.f, 18.5f}, 0.3f);
+        auto* on2 = CCSprite::createWithSpriteFrameName("GJ_checkOn_001.png");
+        auto* off2 = CCSprite::createWithSpriteFrameName("GJ_checkOff_001.png");
+        auto* showT = CCMenuItemToggler::create(off2, on2, this, menu_selector(FrameWindowsPopup::onRowToggle));
+        showT->setPosition({230.f, 18.5f});
+        showT->setScale(0.5f);
+        showT->toggle(!presets.empty() && presets[static_cast<std::size_t>(m_rowIndex)].showInHud);
+        showT->setTag(1);
+        m_root->addChild(showT);
+        m_pageNodes.push_back(showT);
+
+        pageButton("Edit...", {45.f, -11.5f}, menu_selector(FrameWindowsPopup::onRowEdit), 0.36f);
+        pageButton("Color", {110.f, -11.5f}, menu_selector(FrameWindowsPopup::onRowColor), 0.36f);
+        pageButton("Reset", {175.f, -11.5f}, menu_selector(FrameWindowsPopup::onRowReset), 0.36f);
+        std::string audio = presets.empty() ? "-" : presets[static_cast<std::size_t>(m_rowIndex)].audioPath;
+        if (audio.empty()) audio = "(built-in ding)";
+        else if (audio.size() > 38) audio = "..." + audio.substr(audio.size() - 35);
+        pageLabelRow(("Audio: " + audio).c_str(), {19.f, -40.5f}, 0.26f);
+        pageLabelRow("Custom rows replace Jade bands when ON", {19.f, -69.5f}, 0.26f);
+    }
+
+    void buildPrecisionPage() {
+        auto& c = frame_windows::Controller::get();
+        struct Cell { int metric; };
+        static const float ys[4] = {76.5f, 47.5f, 18.5f, -11.5f};
+        for (int row = 0; row < 4; ++row) {
+            int m0 = row * 2;
+            int m1 = row * 2 + 1;
+            pageMetricToggle(m0, wc_precision::metricName(m0), {10.f, ys[row]}, {104.f, ys[row]});
+            pageMetricToggle(m1, wc_precision::metricName(m1), {132.f, ys[row]}, {228.f, ys[row]});
+        }
+        pageButton("Calc L*", {42.f, -40.5f}, menu_selector(FrameWindowsPopup::onCalcPrecision), 0.36f);
+        pageButton("Reset", {108.f, -40.5f}, menu_selector(FrameWindowsPopup::onResetPrecision), 0.36f);
+        pageButton("Params...", {175.f, -40.5f}, menu_selector(FrameWindowsPopup::onPrecisionParams), 0.36f);
+        std::string status;
+        if (wc_precision::calculating()) {
+            status = fmt::format("Calculating L*... {:.0f}%", wc_precision::progress());
+        } else if (wc_precision::dirty()) {
+            status = "L* dirty - press Calc L*";
+        } else if (wc_precision::hasData()) {
+            status = fmt::format("L* {} | {}", wc_precision::formatValue(0, wc_precision::finalValue(0)), c.resultsSummary());
+        } else {
+            status = "No L* data yet";
+        }
+        pageLabelRow(status.c_str(), {19.f, -69.5f}, 0.265f);
+    }
+
+    void buildRecorderPage() {
+        auto& c = frame_windows::Controller::get();
+        std::string status = MacroRecorder::recording()
+            ? fmt::format("Recording: {} inputs", MacroRecorder::count())
+            : fmt::format("Recorder idle | {} inputs", MacroRecorder::count());
+        pageLabelRow(status.c_str(), {19.f, 76.5f}, 0.3f);
+        pageButton("Rec", {24.f, 47.5f}, menu_selector(FrameWindowsPopup::onRecordStart), 0.36f);
+        pageButton("Stop", {78.f, 47.5f}, menu_selector(FrameWindowsPopup::onRecordStop), 0.36f);
+        pageButton("Save", {132.f, 47.5f}, menu_selector(FrameWindowsPopup::onRecordSave), 0.36f);
+        pageButton("Save .txt", {188.f, 47.5f}, menu_selector(FrameWindowsPopup::onRecordSaveTxt), 0.34f);
+        pageButton("Load Newest", {45.f, 18.5f}, menu_selector(FrameWindowsPopup::onLoadNewest), 0.34f);
+        pageButton("Play", {118.f, 18.5f}, menu_selector(FrameWindowsPopup::onPlayLoaded), 0.36f);
+        pageButton("FWC Exp", {182.f, 18.5f}, menu_selector(FrameWindowsPopup::onExportFwc), 0.34f);
+        pageButton("FWC Imp", {45.f, -11.5f}, menu_selector(FrameWindowsPopup::onImportFwc), 0.34f);
+        pageButton("Export JSON", {110.f, -11.5f}, menu_selector(FrameWindowsPopup::onExportResults), 0.34f);
+        pageButton("Import JSON", {182.f, -11.5f}, menu_selector(FrameWindowsPopup::onImportResults), 0.34f);
+        auto macroName = MacroPlayback::hasMacro() ? MacroPlayback::macroName() : std::string("none");
+        if (macroName.size() > 18) macroName = macroName.substr(0, 15) + "...";
+        pageLabelRow(("Macro: " + macroName).c_str(), {19.f, -40.5f}, 0.26f);
+        pageButton("Normalize", {190.f, -40.5f}, menu_selector(FrameWindowsPopup::onNormalizeMacro), 0.34f);
+        pageButton("Auto Path", {45.f, -69.5f}, menu_selector(FrameWindowsPopup::onAutoPath), 0.36f);
+        pageButton("Stop Path", {150.f, -69.5f}, menu_selector(FrameWindowsPopup::onAutoPathStop), 0.36f);
+        (void)c;
+    }
+
+    void buildSessionsPage() {
+        auto& c = frame_windows::Controller::get();
+        auto names = c.sessionNames();
+        auto name = currentSessionName();
+        std::string info = names.empty() ? "No saved sessions" : fmt::format("Session {}/{}: {}", m_sessionIndex + 1, names.size(), name);
+        pageLabelRow(info.c_str(), {19.f, 76.5f}, 0.3f);
+        pageButton("Prev", {24.f, 47.5f}, menu_selector(FrameWindowsPopup::onSessionPrev), 0.36f);
+        pageButton("Next", {78.f, 47.5f}, menu_selector(FrameWindowsPopup::onSessionNext), 0.36f);
+        pageButton("Save", {132.f, 47.5f}, menu_selector(FrameWindowsPopup::onSessionSave), 0.36f);
+        pageButton("Load", {188.f, 47.5f}, menu_selector(FrameWindowsPopup::onSessionLoad), 0.36f);
+        pageButton("Delete", {42.f, 18.5f}, menu_selector(FrameWindowsPopup::onSessionDelete), 0.36f);
+        pageButton("Compare", {112.f, 18.5f}, menu_selector(FrameWindowsPopup::onSessionCompare), 0.36f);
+        pageButton("FWC Imp", {182.f, 18.5f}, menu_selector(FrameWindowsPopup::onImportFwc), 0.34f);
+        pageButton("FWC Exp", {42.f, -11.5f}, menu_selector(FrameWindowsPopup::onExportFwc), 0.34f);
+        pageButton("JSON Exp", {112.f, -11.5f}, menu_selector(FrameWindowsPopup::onExportResults), 0.34f);
+        pageButton("JSON Imp", {182.f, -11.5f}, menu_selector(FrameWindowsPopup::onImportResults), 0.34f);
+        pageLabelRow(m_compareText.empty() ? c.resultsSummary().c_str() : m_compareText.c_str(), {19.f, -40.5f}, 0.26f);
+        pageLabelRow("Counts parse/save/load without recounting", {19.f, -69.5f}, 0.26f);
+    }
+
     void buildResultsPage() {
         auto& c = frame_windows::Controller::get();
         std::string note = c.notes();
@@ -472,6 +969,10 @@ protected:
         const int p = m_page % kPageCount;
         if (p == 4) { buildResultsPage(); return; }
         if (p == 5) { buildEditorPage(); return; }
+        if (p == 6) { buildPrecisionPage(); return; }
+        if (p == 7) { buildRecorderPage(); return; }
+        if (p == 8) { buildSessionsPage(); return; }
+        if (p == 9) { buildRowsPage(); return; }
         if (p == 3) {
             pageLabelRow("Max Window:", {19.f, 76.5f}, 0.32f);
             auto* spr = ButtonSprite::create(
@@ -668,7 +1169,7 @@ protected:
         m_root->addChild(dotsMenu);
         for (int i = 0; i < kPageCount; ++i) {
             auto* dot = CCSprite::create("smallDot.png");
-            dot->setPosition({78.f + i * 10.f, 96.5f});
+            dot->setPosition({63.f + i * 10.f, 96.5f});
             dot->setScale(i == 0 ? 0.4f : 0.3f);
             dot->setOpacity(i == 0 ? 255 : 70);
             dotsMenu->addChild(dot);

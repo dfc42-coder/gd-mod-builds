@@ -21,5 +21,6 @@ namespace MacroPlayback {
     void start();
     void stop();
     void tick(GJBaseGameLayer* layer);
+    bool normalizeWithResults(std::vector<struct WindowResult> const& results, std::string* error = nullptr);
     std::vector<std::filesystem::path> findMacroFiles();
 }

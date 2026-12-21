@@ -148,6 +148,8 @@ void Controller::resetAll() {
     showWorld(m_level);
     clearRings();
     clearHUD();
+    clearPrecisionHUD();
+    clearTimeline();
     clearSnaps();
     m_clicks.clear();
     m_jumps.clear();

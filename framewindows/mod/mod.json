@@ -8,9 +8,9 @@
 	},
 	"id": "window.counter",
 	"name": "Window Counter",
-	"version": "v3.6.0",
+	"version": "v3.7.0",
 	"developer": "Lasokar",
-	"description": "Real-engine frame window counter: multi-format macros (.gdr2/.gdr/.slc/.cml/.txt/.json), CBF fractional windows, rigorous edge validation, manual window editor/session save-load, NaNDL export, Jade overlay and xDBot-style 3-panel menu.",
+	"description": "Real-engine frame window counter: multi-format macros + recorder + auto pathfinder, CBF fractional windows, rigorous edge validation, NaNDL L* precision HUD (8 models), custom counter rows/sounds, timeline, saved sessions, NaNDL/FWC export, manual editor, Jade overlay and xDBot 3-panel menu.",
 	"tags": [
 		"gameplay",
 		"utility",
@@ -191,6 +191,18 @@
 				"Accurate"
 			],
 			"default": "Normal"
+		},
+		"show-ms": {
+			"name": "Show Milliseconds",
+			"description": "Show window length in milliseconds alongside frames on markers and results.",
+			"type": "bool",
+			"default": false
+		},
+		"show-timeline": {
+			"name": "Show Input Timeline",
+			"description": "Optional bottom timeline bar showing counted clicks around the current physics frame.",
+			"type": "bool",
+			"default": false
 		}
 	}
 }

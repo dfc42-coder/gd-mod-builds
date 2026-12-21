@@ -1,0 +1,175 @@
+#include "AutoPath.hpp"
+#include "Macro.hpp"
+#include <Level.hpp>
+#include <Player.hpp>
+#include <thread>
+#include <atomic>
+#include <algorithm>
+#include <random>
+#include <set>
+#include <fstream>
+#include <filesystem>
+#include <matjson.hpp>
+
+using namespace geode::prelude;
+
+namespace AutoPath {
+namespace {
+struct L2 : public Level {
+    bool press = false;
+    using Level::Level;
+};
+
+std::atomic<bool> g_stop{false};
+std::atomic<bool> g_running{false};
+
+struct RouteResult {
+    bool ok = false;
+    std::vector<std::pair<int, bool>> events;
+};
+
+int tryInputs(L2& lvl, std::set<uint16_t> inputs) {
+    auto frame = lvl.currentFrame();
+    auto pressBefore = lvl.press;
+    while (!inputs.empty() && !lvl.gameStates.back().dead) {
+        if (inputs.contains(lvl.currentFrame())) {
+            lvl.press = !lvl.press;
+            inputs.erase(lvl.currentFrame());
+        }
+        lvl.runFrame(lvl.press);
+    }
+    int final = lvl.currentFrame();
+    float lastY = lvl.latestState().pos.y;
+    lvl.rollback(frame);
+    lvl.press = pressBefore;
+    if (lastY > 1300 || lastY < 0) return 0;
+    return final;
+}
+
+RouteResult findRoute(std::string const& lvlString) {
+    RouteResult out;
+    L2 lvl(lvlString);
+    std::mt19937 rng(12345);
+    std::uniform_int_distribution<int> dist(0, 999);
+    int trueBest = 0, fail = 1, numAway = 1000;
+    L2 lvlBest = lvl;
+    while (lvl.gameStates.back().pos.x < lvl.length) {
+        if (g_stop.load()) break;
+        auto frame = lvl.currentFrame();
+        std::set<uint16_t> bestInputs;
+        int bestFrame = frame;
+        for (int i = 0; i < 300; ++i) {
+            std::set<uint16_t> inputs;
+            for (int j = 0; j < 30; ++j) inputs.insert(frame + dist(rng));
+            int nf = tryInputs(lvl, inputs);
+            if (nf > bestFrame) {
+                bestFrame = nf;
+                bestInputs = inputs;
+                if (bestFrame - frame > 500 && fail < 1000) break;
+            }
+        }
+        if (bestFrame == frame) {
+            lvl.rollback(std::max(std::max(frame - fail, trueBest - numAway), 1));
+            fail += 5;
+            if (fail > numAway + 1000) {
+                numAway += 1000;
+                fail = 1;
+                if (numAway > 10000) { numAway = 1000; trueBest = 0; lvl.rollback(1); }
+            } else if (fail > 100) {
+                fail += 50;
+            }
+        } else {
+            for (int i = frame; i < bestFrame - (bestFrame - frame) / 1.5; ++i) {
+                if (bestInputs.contains(i)) lvl.press = !lvl.press;
+                lvl.runFrame(lvl.press);
+            }
+        }
+        if (lvl.currentFrame() > trueBest) {
+            trueBest = lvl.currentFrame();
+            fail = 0;
+            numAway = 1000;
+        }
+        if (lvl.currentFrame() > lvlBest.currentFrame()) lvlBest = lvl;
+    }
+    out.ok = lvlBest.latestState().pos.x >= lvlBest.length && !lvlBest.latestState().dead;
+    for (auto& st : lvlBest.gameStates) {
+        if (st.frame > 1 && st.button != st.prevPlayer().button) {
+            out.events.push_back({static_cast<int>(st.frame), st.button});
+        }
+    }
+    return out;
+}
+
+void runAuto(std::string levelString) {
+    g_running.store(true);
+    auto route = findRoute(levelString);
+    g_running.store(false);
+    if (g_stop.load() || !route.ok || route.events.empty()) {
+        geode::queueInMainThread([] {
+            Notification::create("Auto Pathfinder stopped/failed; use Pathfinder latest.gdr2", NotificationIcon::Warning, 2.5f)->show();
+        });
+        return;
+    }
+    geode::queueInMainThread([events = route.events] {
+        auto arr = matjson::Value::array();
+        for (auto const& ev : events) {
+            arr.push(matjson::makeObject({
+                {"frame", ev.first},
+                {"down", ev.second},
+                {"button", 1},
+                {"player2", false},
+            }));
+        }
+        auto root = matjson::makeObject({
+            {"format", "window-counter-macro"},
+            {"version", 1},
+            {"count", static_cast<int>(events.size())},
+            {"inputs", arr},
+        });
+        auto dir = std::filesystem::path(Mod::get()->getSaveDir().string()) / "imports";
+        std::error_code ec;
+        std::filesystem::create_directories(dir, ec);
+        auto path = dir / "auto_macro.json";
+        std::ofstream f(path, std::ios::binary);
+        if (!f) return;
+        f << root.dump(2);
+        f.close();
+        std::string err;
+        if (MacroPlayback::loadFile(path, &err)) {
+            Notification::create(fmt::format("Auto macro ready: {} inputs", events.size()), NotificationIcon::Success, 2.5f)->show();
+        } else {
+            Notification::create("Auto macro load failed: " + err, NotificationIcon::Error, 2.5f)->show();
+        }
+    });
+}
+}
+
+bool running() { return g_running.load(); }
+
+void stop() {
+    g_stop.store(true);
+}
+
+void start(GJGameLevel* level) {
+    if (g_running.load()) {
+        Notification::create("Auto Pathfinder already running", NotificationIcon::Info, 1.5f)->show();
+        return;
+    }
+    if (!level || level->m_levelString.empty()) {
+        Notification::create("Enter a level first", NotificationIcon::Warning, 2.0f)->show();
+        return;
+    }
+    std::string raw = level->m_levelString;
+    std::string lvl;
+    try {
+        lvl = cocos2d::ZipUtils::decompressString(raw, true, 0);
+    } catch (...) {
+        lvl.clear();
+    }
+    if (lvl.empty()) lvl = raw;
+    g_stop.store(false);
+    Notification::create("Auto Pathfinder started (gd-sim)...", NotificationIcon::Info, 2.0f)->show();
+    std::thread([lvl] { runAuto(lvl); }).detach();
+}
+
+}

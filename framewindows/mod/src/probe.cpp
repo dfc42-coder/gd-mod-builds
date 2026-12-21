@@ -814,11 +814,15 @@ void Controller::scanRoute(
     ScanAxis axis,
     double& windowFrames,
     std::uint64_t& checks,
-    bool& hitLimit
+    bool& hitLimit,
+    double* earlierOut,
+    double* laterOut
 ) {
     windowFrames = 0.0;
     checks = 1;
     hitLimit = false;
+    if (earlierOut) *earlierOut = 0.0;
+    if (laterOut) *laterOut = 0.0;
     const int maxWindow = windowMax();
     m_fracShift = 0.0;
 
@@ -958,6 +962,8 @@ void Controller::scanRoute(
             }
         }
     }
+    if (earlierOut) *earlierOut = static_cast<double>(earlyPass) + earlyExtra;
+    if (laterOut) *laterOut = static_cast<double>(latePass) + lateExtra;
     windowFrames = static_cast<double>(passed) + earlyExtra + lateExtra;
     if (windowFrames > static_cast<double>(maxWindow)) {
         hitLimit = true;
@@ -1049,12 +1055,16 @@ bool Controller::scanClick(PlayLayer* layer, ClickJob& job) {
     bool releaseOver = false;
     const bool ignoreRelease = !canRelease || noReleaseWin(job);
 
+    double pressEarlier = 0.0, pressLater = 0.0;
+    double releaseEarlier = 0.0, releaseLater = 0.0;
     if (measurePress && !skipped) {
-        scanRoute(layer, job, baseline, ScanAxis::Press, pressWindow, pressChecks, pressOver);
+        scanRoute(layer, job, baseline, ScanAxis::Press, pressWindow, pressChecks, pressOver,
+                  &pressEarlier, &pressLater);
     }
     if (measureRelease && !ignoreRelease) {
         
-        scanRoute(layer, job, baseline, ScanAxis::Release, releaseWindow, releaseChecks, releaseOver);
+        scanRoute(layer, job, baseline, ScanAxis::Release, releaseWindow, releaseChecks, releaseOver,
+                  &releaseEarlier, &releaseLater);
     }
 
     const bool showPress = measurePress && (
@@ -1080,6 +1090,12 @@ bool Controller::scanClick(PlayLayer* layer, ClickJob& job) {
     wr.posX = job.activationPos.x;
     wr.posY = job.activationPos.y;
     wr.activationFrame = job.activationFrame;
+    wr.releaseFrame = releaseFrameOf(job);
+    wr.ifCount = 1;
+    wr.earlierWindow = pressEarlier;
+    wr.laterWindow = pressLater;
+    wr.releaseEarlier = releaseEarlier;
+    wr.releaseLater = releaseLater;
     m_results.push_back(wr);
     saveResults();
 
