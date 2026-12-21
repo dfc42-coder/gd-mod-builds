@@ -1,4 +1,5 @@
 #include "Controller.hpp"
+#include <cmath>
 #include <Geode/utils/string.hpp>
 #include <system_error>
 #include <fstream>
@@ -65,7 +66,7 @@ int Controller::soundId() {
 
 void Controller::playSound(double frames) {
     if (frames == 0 || !soundsOn()) return;
-    const int index = static_cast<int>(std::min<double>(frames, 12.0));
+    const int index = static_cast<int>(std::min(12.0, std::ceil(frames - 1e-6)));
 
     auto* audio = FMODAudioEngine::get();
     if (!audio) return;
@@ -173,7 +174,7 @@ void Controller::buildHUD() {
 
 void Controller::pulseHUD(double windowFrames) {
     if (!m_hud || windowFrames <= 0.0) return;
-    const std::uint64_t wf = static_cast<std::uint64_t>(std::llround(windowFrames));
+    const std::uint64_t wf = static_cast<std::uint64_t>(std::ceil(windowFrames - 1e-6));
 
     for (auto& row : m_counters) {
         if (wf < static_cast<std::uint64_t>(row.bucket.minFrames) ||
@@ -213,7 +214,7 @@ cocos2d::ccColor3B Controller::ringColor(double windowFrames) const {
         {0xFF, 0xC4, 0x6B}, // 15-16 gold
         {0xFF, 0xF0, 0x8A}, // 16-17 pale yellow
     };
-    return kPalette[std::min<std::uint64_t>(static_cast<std::uint64_t>(std::llround(std::max(0.0, windowFrames))), 17)];
+    return kPalette[std::min<std::uint64_t>(static_cast<std::uint64_t>(std::ceil(std::max(0.0, windowFrames) - 1e-6)), 17)];
 }
 
 cocos2d::CCNode* Controller::newRing(double windowFrames) {
