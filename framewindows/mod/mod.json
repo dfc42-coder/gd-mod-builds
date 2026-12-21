@@ -8,7 +8,7 @@
 	},
 	"id": "window.counter",
 	"name": "Window Counter",
-	"version": "v3.4.1",
+	"version": "v3.4.2",
 	"developer": "Lasokar",
 	"description": "Real-engine frame window counter with automated macro load/play, CBF fractional windows, Jade overlay, xDBot-style 3-panel menu, GDH options and Layout Mode.",
 	"tags": [
@@ -71,7 +71,7 @@
 		},
 		"layout-mode": {
 			"name": "Layout Mode",
-			"description": "xDBot-style layout optimization: forces low detail mode and hides background/ground.",
+			"description": "Auto LDM + hide background/ground + flatten decorations (optional; does not touch player/wave trails).",
 			"type": "bool",
 			"default": false
 		},
@@ -83,9 +83,9 @@
 		},
 		"hide-trails": {
 			"name": "Hide Trails / Ghosts",
-			"description": "Stops player trails and ghost effects for a big draw-call win.",
+			"description": "Hides regular trails/ghost trails only; wave trail is preserved. Off by default.",
 			"type": "bool",
-			"default": true
+			"default": false
 		},
 		"disable-camera-shake": {
 			"name": "Disable Camera Shake",
@@ -163,7 +163,7 @@
 		},
 		"cbf-mode": {
 			"name": "CBF Frame Window Mode",
-			"description": "Enables CBF (Click Between Frames / Click Between Steps) via Input Timing or syzzi.click_between_frames while counting. Windows/markers use CBF mode.",
+			"description": "CBF Frame Window Mode: 10x sub-frame precision (0.1-frame sweep ~2400 TPS equivalent). Enables CBF timing.",
 			"type": "bool",
 			"default": false
 		},

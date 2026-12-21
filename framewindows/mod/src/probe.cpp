@@ -825,8 +825,9 @@ void Controller::scanRoute(
     if (cbfPrecision()) {
         auto fracPass = [&](bool earlier, int depth) -> double {
             double best = 0.0;
-            for (int step = 1; step <= 7; ++step) {
-                const double frac = static_cast<double>(step) / 8.0;
+            // CBF precision: 10 substeps per frame (240 TPS * 10 = 2400 TPS equivalent).
+            for (int step = 1; step <= 9; ++step) {
+                const double frac = static_cast<double>(step) / 10.0;
                 m_fracShift = earlier ? -frac : frac;
                 if (checkRange(layer, job, baseline, axis, earlier, depth, checks)) {
                     best = frac;

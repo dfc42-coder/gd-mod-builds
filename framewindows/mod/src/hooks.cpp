@@ -328,6 +328,9 @@ class $modify(FrameWindowsPlayerObject, PlayerObject) {
     void activateStreak() {
         auto& controller = frame_windows::Controller::get();
         if (Mod::get()->getSettingValue<bool>("hide-trails")) {
+            // Preserve wave trail: run base, then stop only regular/ghost trails.
+            PlayerObject::activateStreak();
+            if (this->m_regularTrail) this->m_regularTrail->stopStroke();
             controller.stopTrail(this);
             return;
         }
@@ -344,6 +347,8 @@ class $modify(FrameWindowsPlayerObject, PlayerObject) {
     void toggleGhostEffect(GhostType type) {
         auto& controller = frame_windows::Controller::get();
         if (Mod::get()->getSettingValue<bool>("hide-trails")) {
+            PlayerObject::toggleGhostEffect(GhostType::Disabled);
+            if (this->m_regularTrail) this->m_regularTrail->stopStroke();
             controller.stopTrail(this);
             return;
         }
