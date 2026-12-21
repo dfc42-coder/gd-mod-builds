@@ -454,6 +454,44 @@ std::string Controller::compareSession(std::string const& name) const {
                        clean, other.size(), b, m_results.size(), a);
 }
 
+bool Controller::mergeSession(std::string const& name, bool notify) {
+    auto clean = sanitizeSessionName(name);
+    auto path = sessionsDir() / (clean + ".json");
+    std::ifstream f(path);
+    if (!f) {
+        if (notify) Notification::create("Session not found", NotificationIcon::Warning, 1.8f)->show();
+        return false;
+    }
+    std::stringstream buf; buf << f.rdbuf();
+    auto parsed = matjson::parse(buf.str());
+    if (parsed.isErr()) return false;
+    auto root = parsed.unwrap();
+    if (!root.isObject() || !root.contains("clicks") || !root["clicks"].isArray()) return false;
+    int added = 0;
+    for (auto const& item : root["clicks"].asArray().unwrap()) {
+        WindowResult r = parseResult(item);
+        bool duplicate = false;
+        for (auto const& existing : m_results) {
+            if (existing.frame == r.frame && existing.player2 == r.player2 &&
+                std::abs(existing.pressWindow - r.pressWindow) < 1e-6) {
+                duplicate = true;
+                break;
+            }
+        }
+        if (!duplicate) {
+            m_results.push_back(r);
+            ++added;
+        }
+    }
+    std::stable_sort(m_results.begin(), m_results.end(), [](WindowResult const& a, WindowResult const& b) {
+        if (a.frame != b.frame) return a.frame < b.frame;
+        return !a.player2 && b.player2;
+    });
+    saveResults();
+    if (notify) Notification::create(fmt::format("Merged {} windows from {}", added, clean), NotificationIcon::Success, 2.0f)->show();
+    return true;
+}
+
 bool Controller::exportFwc(std::string const& filename, bool notify) {
     try {
         auto dir = saveDir();

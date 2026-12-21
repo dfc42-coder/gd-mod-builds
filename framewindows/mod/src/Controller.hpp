@@ -77,6 +77,7 @@ public:
     bool loadSession(std::string const& name, bool notify = true);
     bool deleteSession(std::string const& name, bool notify = true);
     std::string compareSession(std::string const& name) const;
+    bool mergeSession(std::string const& name, bool notify = true);
     bool exportFwc(std::string const& filename = "window_counter_results.fwc", bool notify = true);
     bool importFwc(std::string const& filename = "window_counter_results.fwc", bool notify = true);
     std::string resultsSummary() const;

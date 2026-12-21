@@ -710,6 +710,11 @@ protected:
         if (!name.empty()) m_compareText = frame_windows::Controller::get().compareSession(name);
         updatePage();
     }
+    void onSessionMerge(CCObject*) {
+        auto name = currentSessionName();
+        if (!name.empty()) frame_windows::Controller::get().mergeSession(name);
+        updatePage();
+    }
 
     void onRowToggle(CCObject* sender) {
         auto* t = typeinfo_cast<CCMenuItemToggler*>(sender);
@@ -903,7 +908,8 @@ protected:
         pageButton("JSON Exp", {112.f, -11.5f}, menu_selector(FrameWindowsPopup::onExportResults), 0.34f);
         pageButton("JSON Imp", {182.f, -11.5f}, menu_selector(FrameWindowsPopup::onImportResults), 0.34f);
         pageLabelRow(m_compareText.empty() ? c.resultsSummary().c_str() : m_compareText.c_str(), {19.f, -40.5f}, 0.26f);
-        pageLabelRow("Counts parse/save/load without recounting", {19.f, -69.5f}, 0.26f);
+        pageButton("Merge", {45.f, -69.5f}, menu_selector(FrameWindowsPopup::onSessionMerge), 0.34f);
+        pageButton("Clear", {155.f, -69.5f}, menu_selector(FrameWindowsPopup::onClearResults), 0.34f);
     }
 
     void buildResultsPage() {
