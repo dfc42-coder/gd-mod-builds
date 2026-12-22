@@ -851,6 +851,7 @@ void Controller::scanRoute(
     const int maxWindow = windowMax();
     m_fracShift = 0.0;
 
+    const bool usedCbf = cbfPrecision();
     const std::string acc = accuracyMode();
     const bool fastMode = acc == "Fast";
     const bool accurateMode = acc == "Accurate";
@@ -915,21 +916,21 @@ void Controller::scanRoute(
 
     int earlyPass = scanEdge(true, maxWindow);
     int passed = 1 + earlyPass;
-    if (passed > maxWindow) {
+    if ((usedCbf ? earlyPass : passed) > maxWindow) {
         hitLimit = true;
         return;
     }
     const int lateNeed = maxWindow - passed + 1;
     int latePass = scanEdge(false, lateNeed);
     passed += latePass;
-    if (passed > maxWindow) {
+    if ((usedCbf ? (earlyPass + latePass) : passed) > maxWindow) {
         hitLimit = true;
         return;
     }
 
     double earlyExtra = 0.0;
     double lateExtra = 0.0;
-    if (cbfPrecision()) {
+    if (usedCbf) {
         int cbfSteps = 100;
         try { cbfSteps = Mod::get()->getSettingValue<int64_t>("cbf-steps"); } catch (...) {}
         if (cbfSteps < 10) cbfSteps = 10;
@@ -989,7 +990,14 @@ void Controller::scanRoute(
     }
     if (earlierOut) *earlierOut = static_cast<double>(earlyPass) + earlyExtra;
     if (laterOut) *laterOut = static_cast<double>(latePass) + lateExtra;
-    windowFrames = static_cast<double>(passed) + earlyExtra + lateExtra;
+    if (usedCbf) {
+        // CBF window is the continuous valid interval width: earlier distance
+        // + later distance (no extra baseline frame; 1 frame > 0.5+0.5 = 1.0).
+        windowFrames = (static_cast<double>(earlyPass) + earlyExtra) +
+                       (static_cast<double>(latePass) + lateExtra);
+    } else {
+        windowFrames = static_cast<double>(1 + earlyPass + latePass);
+    }
     if (windowFrames > static_cast<double>(maxWindow)) {
         hitLimit = true;
     }
