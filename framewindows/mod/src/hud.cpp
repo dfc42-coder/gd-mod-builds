@@ -27,26 +27,27 @@ std::string formatWindowFrames(double frames) {
 
 struct NaNPresetRow { Band band; cocos2d::ccColor3B color; };
 const std::array<NaNPresetRow, 7>& nanPresetRows() {
+    // Jade/NaN GD palette: tight = red, wide = purple/blue.
     static const std::array<NaNPresetRow, 7> rows = {{
-        {{9, 12, "9-12"}, {0xF5, 0x59, 0x59}},
-        {{7, 8, "7-8"}, {0xFF, 0xA6, 0x33}},
-        {{5, 6, "5-6"}, {0xFF, 0xE6, 0x4D}},
-        {{4, 4, "4"}, {0x73, 0xE6, 0x73}},
-        {{3, 3, "3"}, {0x59, 0xCC, 0xF2}},
-        {{2, 2, "2"}, {0x8C, 0x8C, 0xFF}},
-        {{1, 1, "1"}, {0xD9, 0x73, 0xFF}},
+        {{9, 12, "9-12"}, {0x78, 0x77, 0xFE}},
+        {{7, 8, "7-8"}, {0x8D, 0xC7, 0xFE}},
+        {{5, 6, "5-6"}, {0x8B, 0xFE, 0x8B}},
+        {{4, 4, "4"}, {0xFE, 0xFE, 0xFE}},
+        {{3, 3, "3"}, {0xFD, 0xFE, 0x78}},
+        {{2, 2, "2"}, {0xFF, 0xB3, 0x55}},
+        {{1, 1, "1"}, {0xFE, 0x4F, 0x50}},
     }};
     return rows;
 }
 cocos2d::ccColor3B nanPresetColor(double windowFrames) {
     int w = static_cast<int>(std::ceil(std::max(0.0, windowFrames) - 1e-6));
-    if (w <= 1) return {0xD9, 0x73, 0xFF};
-    if (w == 2) return {0x8C, 0x8C, 0xFF};
-    if (w == 3) return {0x59, 0xCC, 0xF2};
-    if (w == 4) return {0x73, 0xE6, 0x73};
-    if (w <= 6) return {0xFF, 0xE6, 0x4D};
-    if (w <= 8) return {0xFF, 0xA6, 0x33};
-    if (w <= 12) return {0xF5, 0x59, 0x59};
+    if (w <= 1) return {0xFE, 0x4F, 0x50};
+    if (w == 2) return {0xFF, 0xB3, 0x55};
+    if (w == 3) return {0xFD, 0xFE, 0x78};
+    if (w == 4) return {0xFE, 0xFE, 0xFE};
+    if (w <= 6) return {0x8B, 0xFE, 0x8B};
+    if (w <= 8) return {0x8D, 0xC7, 0xFE};
+    if (w <= 12) return {0x78, 0x77, 0xFE};
     return {255, 255, 255};
 }
 }
@@ -215,7 +216,7 @@ void Controller::buildHUD() {
             colors.push_back(p.color);
         }
     } else {
-        std::string preset = "Jade";
+        std::string preset = "NaN GD";
         try { preset = Mod::get()->getSettingValue<std::string>("counter-preset"); } catch (...) {}
         if (preset == "NaN GD") {
             for (auto const& row : nanPresetRows()) {
@@ -385,7 +386,7 @@ cocos2d::ccColor3B Controller::ringColor(double windowFrames) const {
     cocos2d::ccColor3B custom{255, 255, 255};
     if (wc_rows::colorFor(windowFrames, custom)) return custom;
     if (!wc_rows::customEnabled()) {
-        std::string preset = "Jade";
+        std::string preset = "NaN GD";
         try { preset = Mod::get()->getSettingValue<std::string>("counter-preset"); } catch (...) {}
         if (preset == "NaN GD") return nanPresetColor(windowFrames);
     }

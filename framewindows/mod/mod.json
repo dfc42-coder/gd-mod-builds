@@ -8,9 +8,9 @@
 	},
 	"id": "window.counter",
 	"name": "Window Counter",
-	"version": "v3.11.0",
+	"version": "v3.12.0",
 	"developer": "Lasokar",
-	"description": "Real-engine frame window counter with playback preview render of counted windows (no video recording), NaN GD/Jade-accurate counter presets and bands, broad macro imports incl .wav/.scbf1, recorder/auto path, CBF fractional windows, edge validation + alignment scan/suggestions, NaNDL L* HUD (8 models), custom rows/sounds/shapes, overflow/hide-zero/total/last-window/releases, share package, 5s intro card, timeline, sessions, NaNDL/FWC/SCBF export, manual editor + xDBot 3-panel UI.",
+	"description": "Real-engine frame window counter defaulting to NaN GD style (rows 9-12 -> 1 with NaN/Jade colors, press-count HUD, playback preview render of counted windows without video recording), plus Jade continuous preset, broad macro imports incl .wav/.scbf1, recorder/auto path, CBF fractional windows, edge validation + alignment scan/suggestions, NaNDL L* HUD, custom rows/sounds/shapes, overflow/hide-zero/total/last-window, share package, 5s intro card, timeline, sessions, NaNDL/FWC/SCBF export, manual editor + xDBot 3-panel UI.",
 	"tags": [
 		"gameplay",
 		"utility",
@@ -275,16 +275,16 @@
 		},
 		"count-releases": {
 			"name": "Count Release Windows in HUD",
-			"description": "Include release windows in HUD counts/markers in addition to press windows (exports/precision always include releases).",
+			"description": "Include release windows in HUD counts/markers in addition to press windows (exports/precision always include releases). Off matches NaN GD/Jade default press counting.",
 			"type": "bool",
-			"default": true
+			"default": false
 		},
 		"counter-preset": {
 			"name": "Counter Row Preset",
 			"description": "Default Jade continuous bands or NaN GD grouped bands (9-12, 7-8, 5-6, 4, 3, 2, 1) when Custom Rows are off.",
 			"type": "string",
 			"one-of": ["Jade", "NaN GD"],
-			"default": "Jade"
+			"default": "NaN GD"
 		}
 	}
 }

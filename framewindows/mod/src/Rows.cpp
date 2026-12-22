@@ -23,13 +23,13 @@ void makeDefaults() {
     g_presets.clear();
     struct Def { const char* label; double lo; double hi; cocos2d::ccColor3B color; };
     static const Def defs[] = {
-        {"9-12", 9.0, 12.0, {0xF5, 0x59, 0x59}},
-        {"7-8", 7.0, 8.0, {0xFF, 0xA6, 0x33}},
-        {"5-6", 5.0, 6.0, {0xFF, 0xE6, 0x4D}},
-        {"4", 4.0, 4.0, {0x73, 0xE6, 0x73}},
-        {"3", 3.0, 3.0, {0x59, 0xCC, 0xF2}},
-        {"2", 2.0, 2.0, {0x8C, 0x8C, 0xFF}},
-        {"1", 1.0, 1.0, {0xD9, 0x73, 0xFF}},
+        {"9-12", 9.0, 12.0, {0x78, 0x77, 0xFE}},
+        {"7-8", 7.0, 8.0, {0x8D, 0xC7, 0xFE}},
+        {"5-6", 5.0, 6.0, {0x8B, 0xFE, 0x8B}},
+        {"4", 4.0, 4.0, {0xFE, 0xFE, 0xFE}},
+        {"3", 3.0, 3.0, {0xFD, 0xFE, 0x78}},
+        {"2", 2.0, 2.0, {0xFF, 0xB3, 0x55}},
+        {"1", 1.0, 1.0, {0xFE, 0x4F, 0x50}},
     };
     g_nextId = 1;
     for (auto const& d : defs) {

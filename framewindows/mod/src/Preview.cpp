@@ -27,11 +27,13 @@ void Controller::startPreview() {
     m_previewEvents.clear();
     m_previewEventIndex = 0;
     m_previewLastFrame = -1;
+    bool countReleases = false;
+    try { countReleases = Mod::get()->getSettingValue<bool>("count-releases"); } catch (...) {}
     for (auto const& r : m_results) {
         if (r.pressWindow > 0.0) {
             m_previewEvents.push_back({r.frame, r.pressWindow, r.posX, r.posY});
         }
-        if (r.releaseWindow > 0.0 && r.releaseFrame >= 0) {
+        if (countReleases && r.releaseWindow > 0.0 && r.releaseFrame >= 0) {
             m_previewEvents.push_back({r.releaseFrame, r.releaseWindow, r.posX, r.posY});
         }
     }
