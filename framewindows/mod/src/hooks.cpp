@@ -252,7 +252,6 @@ class $modify(FrameWindowsParticleQuad, CCParticleSystemQuad) {
         if (!particle) return particle;
         if (Mod::get()->getSettingValue<bool>("hide-particles") ||
             Mod::get()->getSettingValue<bool>("layout-mode")) {
-            particle->setTotalParticles(0);
             particle->stopSystem();
             particle->setOpacity(0);
             particle->setVisible(false);
@@ -506,18 +505,19 @@ class $modify(FrameWindowsBaseGameLayer, GJBaseGameLayer) {
             GJBaseGameLayer::collisionCheckObjects(player, objects, objectCount, dt);
             return;
         }
-        static std::vector<GameObject*> filtered;
-        static std::vector<frame_windows::ActiveState> backups;
-        filtered.clear();
+        std::vector<GameObject*> filtered;
+        std::vector<frame_windows::ActiveState> backups;
+        if (!objects || objectCount <= 0) return;
+        filtered.reserve(static_cast<std::size_t>(objectCount));
 #ifndef GEODE_IS_ANDROID
         if (filtered.capacity() < static_cast<std::size_t>(objectCount)) {
             filtered.reserve(static_cast<std::size_t>(objectCount));
         }
 #endif
-        backups.clear();
-        if (backups.capacity() < 16) backups.reserve(16);
+        backups.reserve(16);
 
-        for (int i = 0; i < objectCount; ++i) {
+        const int safeCount = std::min<int>(objectCount, static_cast<int>(objects->count()));
+        for (int i = 0; i < safeCount; ++i) {
             auto* object = objects->at(i);
             if (!safeObject(player, object)) continue;
             const int mode = probeMode(object);

@@ -892,9 +892,6 @@ void Controller::onQuit(PlayLayer* layer) {
 
 void Controller::onExit(PlayLayer* layer) {
     if (layer != m_level) return;
-    if (m_paused) {
-        return;
-    }
     undoClones(layer);
     showWorld(layer);
     unmuteAudio();

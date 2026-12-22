@@ -74,6 +74,10 @@ PlayerObject* Controller::newProbe(PlayLayer* layer) {
 void Controller::clearHist() {
     for (auto& playerHistory : m_history) {
         for (auto& slot : playerHistory) {
+            for (auto* ring : slot.touchingRings) {
+                if (ring) ring->release();
+            }
+            slot.touchingRings.clear();
             if (slot.state) slot.state->release();
             slot.state = nullptr;
             slot.frame = -1;
@@ -100,6 +104,16 @@ void Controller::dropProbe() {
     m_ground1 = nullptr;
     m_ground2 = nullptr;
     if (probeLayer) {
+        probeLayer->stopAllActions();
+        probeLayer->unscheduleAllSelectors();
+        if (auto* ch = probeLayer->getChildren()) {
+            for (unsigned int i = 0; i < ch->count(); ++i) {
+                if (auto* child = static_cast<CCNode*>(ch->objectAtIndex(i))) {
+                    child->stopAllActions();
+                    child->unscheduleAllSelectors();
+                }
+            }
+        }
         if (probeLayer->getParent()) {
             probeLayer->removeFromParentAndCleanup(false);
         }
@@ -166,12 +180,16 @@ void Controller::saveHist(PlayLayer* layer, PlayerObject* player) {
         slot.held[button] = player->m_holdingButtons[button];
     }
 
+    for (auto* oldRing : slot.touchingRings) {
+        if (oldRing) oldRing->release();
+    }
     slot.touchingRings.clear();
     if (player->m_touchingRings) {
         const auto count = player->m_touchingRings->count();
         slot.touchingRings.reserve(count);
         for (unsigned int i = 0; i < count; ++i) {
             if (auto* ring = typeinfo_cast<RingObject*>(player->m_touchingRings->objectAtIndex(i))) {
+                ring->retain();
                 slot.touchingRings.push_back(ring);
             }
         }
@@ -961,7 +979,10 @@ void Controller::scanRoute(
             return lo;
         };
         if (earlyPass < maxWindow) earlyExtra = fracPass(true, earlyPass);
-        if (latePass < lateNeed && passed + lateExtra < maxWindow) {
+        const double usedForLate = usedCbf
+            ? static_cast<double>(earlyPass + latePass) + earlyExtra
+            : static_cast<double>(passed);
+        if (latePass < lateNeed && usedForLate < static_cast<double>(maxWindow)) {
             lateExtra = fracPass(false, latePass);
         }
         if (!fastMode) {
@@ -1020,7 +1041,7 @@ bool Controller::scanClick(PlayLayer* layer, ClickJob& job) {
         std::int64_t after = std::max(job.pressFrame, job.releaseFrame >= 0 ? job.releaseFrame : job.pressFrame);
         for (auto const& in : macroInputs) {
             if (in.player2 == job.player1) continue; // different player check: in.player2 false => p1
-            int f = in.frame;
+            int f = std::max(0, in.frame - 1); // macro playback is 1-indexed; rawFrame is 0-indexed
             if (f > after) {
                 nextFrame = f;
                 break;
@@ -1111,9 +1132,13 @@ bool Controller::scanClick(PlayLayer* layer, ClickJob& job) {
     bool skipUseless = true;
     try { skipUseless = Mod::get()->getSettingValue<bool>("skip-useless-clicks"); } catch (...) {}
     if (measurePress && !skipped && skipUseless && !baseline.died) {
-        auto noClick = runPath(layer, job, ScanAxis::Press, 0, true, baseline.resolveFrame, false);
-        if (noClick.started && !noClick.died && noClick.resolveFrame >= baseline.resolveFrame) {
-            skipped = true;
+        std::int64_t checkUntil = baseline.resolveFrame;
+        if (m_scanNextInputFrame > 0) checkUntil = std::max(checkUntil, m_scanNextInputFrame);
+        auto noClick = runPath(layer, job, ScanAxis::Press, 0, true, checkUntil, false);
+        if (noClick.started && !noClick.died && noClick.resolveFrame >= checkUntil) {
+            const float dx = std::abs(noClick.finalPosition.x - baseline.finalPosition.x);
+            const float dy = std::abs(noClick.finalPosition.y - baseline.finalPosition.y);
+            if (dx < 0.5f && dy < 0.5f) skipped = true;
         }
     }
 

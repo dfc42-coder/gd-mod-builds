@@ -78,7 +78,9 @@ void addScanDir(std::vector<std::filesystem::path>& out, std::filesystem::path c
         }
         auto fname = entry.path().filename().string();
         if (fname.rfind("window_counter_", 0) == 0) known = false;
-        if (fname.rfind("share_", 0) == 0 || fname == "render.json") known = false;
+        if (fname.rfind("share_", 0) == 0 || fname == "render.json" ||
+            fname == "results.json" || fname == "nandl.json" ||
+            fname == "settings.json" || fname == "breakdown.txt") known = false;
         if (known) out.push_back(entry.path());
     }
 }
@@ -555,7 +557,6 @@ std::vector<std::filesystem::path> findMacroFiles() {
     addModDir("camila314.pathfinder");
     addModDir("camila314.pathfinder", "replays");
     addModDir("window.counter");
-    addModDir("window.counter", "exports");
     addModDir("zilko.xdbot");
     addModDir("zilko.xdbot", "macros");
     addModDir("eclipse.eclipse-menu", "replays");
@@ -805,7 +806,14 @@ bool loadLatest(std::string* error) {
         if (error) *error = "No macros found";
         return false;
     }
-    // Prefer Pathfinder's latest.gdr2 if present.
+    // Prefer Pathfinder's latest.gdr2 specifically, then other latest.gdr2.
+    for (auto const& p : files) {
+        auto ps = p.string();
+        if (p.filename().string() == "latest.gdr2" &&
+            (ps.find("pathfinder") != std::string::npos || ps.find("camila314") != std::string::npos)) {
+            if (loadFile(p, error)) return true;
+        }
+    }
     for (auto const& p : files) {
         if (p.filename().string() == "latest.gdr2") {
             if (loadFile(p, error)) return true;

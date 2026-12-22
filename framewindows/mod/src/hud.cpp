@@ -13,6 +13,15 @@ using namespace cocos2d;
 namespace frame_windows {
 
 namespace {
+double effectiveTps() {
+    try {
+        if (Mod::get()->getSettingValue<bool>("lock-delta")) {
+            int tps = static_cast<int>(Mod::get()->getSettingValue<int64_t>("lock-delta-tps"));
+            if (tps >= 10 && tps <= 240) return static_cast<double>(tps);
+        }
+    } catch (...) {}
+    return 240.0;
+}
 int windowDecimals() {
     try {
         auto s = Mod::get()->getSettingValue<std::string>("decimal-places");
@@ -338,8 +347,8 @@ void Controller::pulseHUD(double windowFrames) {
 
     if (m_lastWindowLabel) {
         auto text = fmt::format("Last: {}f ({:.1f}ms, {:.1f}Hz)",
-            formatWindowFrames(windowFrames), windowFrames * 1000.0 / 240.0,
-            240.0 / std::max(0.001, windowFrames));
+            formatWindowFrames(windowFrames), windowFrames * 1000.0 / effectiveTps(),
+            effectiveTps() / std::max(0.001, windowFrames));
         m_lastWindowLabel->setString(text.c_str());
     }
 
@@ -453,10 +462,10 @@ cocos2d::CCNode* Controller::newRing(double windowFrames) {
     std::string text = formatWindowFrames(windowFrames);
     if (windowFrames > 0.0) {
         if (Mod::get()->getSettingValue<bool>("show-ms")) {
-            text += fmt::format(" ({:.1f}ms)", windowFrames * 1000.0 / 240.0);
+            text += fmt::format(" ({:.1f}ms)", windowFrames * 1000.0 / effectiveTps());
         }
         if (Mod::get()->getSettingValue<bool>("show-hz")) {
-            text += fmt::format(" ({:.1f}Hz)", 240.0 / std::max(0.001, windowFrames));
+            text += fmt::format(" ({:.1f}Hz)", effectiveTps() / std::max(0.001, windowFrames));
         }
     }
     if (auto* label = cocos2d::CCLabelBMFont::create(text.c_str(), "bigFont.fnt")) {
@@ -706,7 +715,7 @@ void Controller::updateTimeline(PlayLayer* layer) {
         if (hit && hitResult) {
             double fw = hitResult->pressWindow > 0 ? hitResult->pressWindow : hitResult->releaseWindow;
             std::string extra = Mod::get()->getSettingValue<bool>("show-ms")
-                ? fmt::format(" ({:.1f}ms)", fw * 1000.0 / 240.0) : "";
+                ? fmt::format(" ({:.1f}ms)", fw * 1000.0 / effectiveTps()) : "";
             m_timelineLabel->setString(fmt::format("Frame {}  Window {}f{}", hitResult->frame, formatWindowFrames(fw), extra).c_str());
         } else {
             m_timelineLabel->setString(fmt::format("Frame {}", now).c_str());

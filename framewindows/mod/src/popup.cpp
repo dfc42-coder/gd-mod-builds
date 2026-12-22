@@ -308,6 +308,7 @@ protected:
     int m_page = 0;
     std::vector<CCNode*> m_pageNodes;
     std::vector<CCMenuItemToggler*> m_dots;
+    std::vector<CCSprite*> m_dotSprites;
     ButtonSprite* m_maxSpr = nullptr;
     ButtonSprite* m_leftMaxSpr = nullptr;
     ButtonSprite* m_pageMaxSpr = nullptr;
@@ -1087,6 +1088,7 @@ protected:
                 std::string err;
                 if (!MacroPlayback::loadLatest(&err)) {
                     Notification::create("Load a macro first: " + err, NotificationIcon::Warning, 2.2f)->show();
+                    geode::queueInMainThread([t] { if (t) t->toggle(false); });
                     return;
                 }
             }
@@ -1101,9 +1103,19 @@ protected:
         if (!t) return;
         bool on = !t->isToggled();
         auto& c = frame_windows::Controller::get();
-        if (on) c.startPreview();
-        else c.stopPreview();
-        if (t->isToggled() != on && false) {}
+        if (on) {
+            if (m_recordToggle) m_recordToggle->toggle(false);
+            if (m_playToggle) m_playToggle->toggle(false);
+            if (MacroRecorder::recording()) MacroRecorder::stop();
+            if (MacroPlayback::playing()) MacroPlayback::stop();
+            this->onClose(nullptr);
+            c.startPreview();
+            if (!c.previewMode()) {
+                geode::queueInMainThread([t] { if (t) t->toggle(false); });
+            }
+        } else {
+            c.stopPreview();
+        }
     }
     void onSavePanel(CCObject*) {
         if (MacroRecorder::hasRecording()) {
@@ -1229,16 +1241,7 @@ protected:
             pageLabelRow("CBF Steps/Tick:", {19.f, -11.5f}, 0.32f);
             pageButton(fmt::format("{}", cbfSteps).c_str(), {175.f, -11.5f},
                 menu_selector(FrameWindowsPopup::onCycleCbfSteps), 0.42f);
-            pageLabelRow("CBF Mode:", {19.f, -40.5f}, 0.32f);
-            auto* on = CCSprite::createWithSpriteFrameName("GJ_checkOn_001.png");
-            auto* off = CCSprite::createWithSpriteFrameName("GJ_checkOff_001.png");
-            auto* cbfT = CCMenuItemToggler::create(off, on, this, menu_selector(FrameWindowsPopup::onToggle));
-            cbfT->setPosition({175.f, -40.5f});
-            cbfT->setScale(0.555f);
-            cbfT->toggle(Mod::get()->getSettingValue<bool>("cbf-mode"));
-            cbfT->setID("cbf-mode");
-            m_root->addChild(cbfT);
-            m_pageNodes.push_back(cbfT);
+            pageToggle("skip-useless-clicks", "Skip Useless Clicks:", {19.f, -40.5f}, {175.f, -40.5f});
             pageLabelRow("Lock TPS:", {19.f, -69.5f}, 0.32f);
             int tps = 240;
             try { tps = static_cast<int>(Mod::get()->getSettingValue<int64_t>("lock-delta-tps")); } catch (...) {}
@@ -1286,16 +1289,12 @@ protected:
         if (m_pageLabel) {
             m_pageLabel->setString(fmt::format("{} / {}", (m_page % kPageCount) + 1, kPageCount).c_str());
         }
-        if (auto* dots = m_root ? m_root->getChildByID("page-dots") : nullptr) {
-            unsigned int idx = 0;
-            for (unsigned int i = 0; i < dots->getChildrenCount(); ++i) {
-                auto* node = typeinfo_cast<CCSprite*>(dots->getChildByIndex(i));
-                if (!node) continue;
-                bool active = static_cast<int>(idx) == (m_page % kPageCount);
-                node->setScale(active ? 0.4f : 0.3f);
-                node->setOpacity(active ? 255 : 70);
-                ++idx;
-            }
+        for (std::size_t i = 0; i < m_dotSprites.size(); ++i) {
+            auto* node = m_dotSprites[i];
+            if (!node) continue;
+            bool active = static_cast<int>(i) == (m_page % kPageCount);
+            node->setScale(active ? 0.4f : 0.3f);
+            node->setOpacity(active ? 255 : 70);
         }
     }
 
@@ -1357,8 +1356,8 @@ protected:
 
         // ================= LEFT BOTTOM: Render/Preview (xDBot exact layout) =================
         label(m_root, "Render", "goldFont.fnt", 0.6f, {-116.5f, -9.f});
-        label(m_root, "X", "chatFont.fnt", 0.7f, {-114.5f, -31.f});
-        label(m_root, "M", "chatFont.fnt", 0.7f, {-164.f, -59.f});
+        label(m_root, "Win", "chatFont.fnt", 0.55f, {-114.5f, -31.f});
+        label(m_root, "Dec", "chatFont.fnt", 0.5f, {-164.f, -59.f});
         label(m_root, "FPS", "chatFont.fnt", 0.49f, {-108.5f, -59.f});
 
         auto addBg = [&](CCPoint pos, CCPoint size) {
@@ -1398,7 +1397,7 @@ protected:
         auto parseClamped = [](std::string const& text, int lo, int hi, int fallback) {
             try { return std::clamp(std::stoi(text), lo, hi); } catch (...) { return fallback; }
         };
-        m_widthInput = addInput("Width", {-157.f, -31.f}, 56.f, 0.55f,
+        m_widthInput = addInput("Max", {-157.f, -31.f}, 56.f, 0.55f,
             safeStr("maximum-window-frames", "12"), "0123456789");
         if (m_widthInput) m_widthInput->setCallback([parseClamped](std::string const& text) {
             int v = parseClamped(text, 12, 240, 12);
@@ -1408,26 +1407,26 @@ protected:
             Mod::get()->setSettingValue<std::string>("maximum-window-frames", std::to_string(best));
             frame_windows::Controller::get().buildHUD();
         });
-        m_heightInput = addInput("Height", {-72.5f, -31.f}, 56.f, 0.55f,
+        m_heightInput = addInput("Steps", {-72.5f, -31.f}, 56.f, 0.55f,
             std::to_string(safeInt("cbf-steps", 100)), "0123456789");
         if (m_heightInput) m_heightInput->setCallback([parseClamped](std::string const& text) {
             int v = parseClamped(text, 10, 1000, 100);
             Mod::get()->setSettingValue<int64_t>("cbf-steps", v);
         });
-        m_bitrateInput = addInput("br", {-185.5f, -59.f}, 40.f, 0.55f,
+        m_bitrateInput = addInput("Dec", {-185.5f, -59.f}, 40.f, 0.55f,
             safeStr("decimal-places", "3"), "0123456789");
         if (m_bitrateInput) m_bitrateInput->setCallback([parseClamped](std::string const& text) {
             int v = parseClamped(text, 1, 5, 3);
             Mod::get()->setSettingValue<std::string>("decimal-places", std::to_string(v));
             frame_windows::Controller::get().buildHUD();
         });
-        m_fpsInput = addInput("FPS", {-133.f, -59.f}, 40.f, 0.55f,
+        m_fpsInput = addInput("TPS", {-133.f, -59.f}, 40.f, 0.55f,
             std::to_string(safeInt("lock-delta-tps", 240)), "0123456789");
         if (m_fpsInput) m_fpsInput->setCallback([parseClamped](std::string const& text) {
             int v = parseClamped(text, 10, 240, 240);
             Mod::get()->setSettingValue<int64_t>("lock-delta-tps", v);
         });
-        m_codecInput = addInput("Codec", {-70.5f, -62.f}, 110.f, 0.55f,
+        m_codecInput = addInput("Preset", {-70.5f, -62.f}, 110.f, 0.55f,
             safeStr("counter-preset", "NaN GD"), "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 _-");
         if (m_codecInput) m_codecInput->setCallback([](std::string const& text) {
             std::string low = text;
@@ -1488,12 +1487,16 @@ protected:
         float spacing = kPageCount > 8 ? 8.f : 10.f;
         float dotWidth = (kPageCount - 1) * spacing;
         float dotCenter = 103.f - dotWidth / 2.f;
+        m_dotSprites.clear();
         for (int i = 0; i < kPageCount; ++i) {
             auto* dot = CCSprite::create("smallDot.png");
-            dot->setPosition({dotCenter + i * spacing, 96.5f});
             dot->setScale(i == 0 ? 0.4f : 0.3f);
             dot->setOpacity(i == 0 ? 255 : 70);
-            dotsMenu->addChild(dot);
+            auto* dotItem = CCMenuItemSpriteExtra::create(dot, this, menu_selector(FrameWindowsPopup::onPage));
+            dotItem->setPosition({dotCenter + i * spacing, 96.5f});
+            dotItem->setTag(i);
+            dotsMenu->addChild(dotItem);
+            m_dotSprites.push_back(dot);
         }
         // xDBot side arrows: left (-5,0), right flipped at (209,4.3)
         auto* prev = CCMenuItemSpriteExtra::create(
