@@ -494,6 +494,7 @@ private:
     std::uint64_t m_gapDetections = 0;
     std::uint64_t m_clearanceChecks = 0;
     std::uint64_t m_scanChecks = 0;
+    std::int64_t m_sourceOverride = -1;
 };
 
 }
