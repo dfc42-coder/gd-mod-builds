@@ -3,6 +3,7 @@
 #include <gdr/gdr.hpp>
 #include <gdr_convert.hpp>
 #include <slc/slc.hpp>
+#include "Scbf.hpp"
 #include <matjson.hpp>
 #include <Geode/ui/Notification.hpp>
 #include <Geode/modify/PauseLayer.hpp>
@@ -559,6 +560,18 @@ bool loadFile(std::filesystem::path const& path, std::string* error) {
             double fps = rep.framerate > 0.f ? rep.framerate : 240.0;
             for (auto const& in : rep.inputs) {
                 addScaled(inputs, static_cast<int>(in.frame), in.down, in.player2, in.button, fps);
+            }
+            normalizeInputs(inputs);
+        } else if (ext == ".scbf1") {
+            wc_scbf::Replay rep;
+            if (!wc_scbf::parseFile(path, rep, error)) {
+                if (error && error->empty()) *error = "Failed to parse .scbf1";
+                return false;
+            }
+            for (auto const& a : rep.actions) {
+                if (a.type < 1 || a.type > 3) continue;
+                int frame = static_cast<int>(std::llround(static_cast<double>(a.timeRaw) / 1000000.0));
+                addScaled(inputs, frame, a.flag0, a.flag1, a.type, rep.tps);
             }
             normalizeInputs(inputs);
         } else if (ext == ".gdr") {

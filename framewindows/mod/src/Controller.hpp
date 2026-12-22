@@ -27,6 +27,9 @@ public:
     void updateTimeline(PlayLayer* layer);
     void clearTimeline();
     void refreshTimeline();
+    void updateIntroCard(PlayLayer* layer);
+    void clearIntroCard();
+    bool exportBreakdown(bool notify = true);
     bool soundsOn() const;
 
     bool batching() const;
@@ -80,6 +83,8 @@ public:
     bool mergeSession(std::string const& name, bool notify = true);
     bool exportFwc(std::string const& filename = "window_counter_results.fwc", bool notify = true);
     bool importFwc(std::string const& filename = "window_counter_results.fwc", bool notify = true);
+    bool exportScbf(std::string const& filename = "window_counter_results.scbf1", bool notify = true);
+    bool importScbf(std::string const& filename = "window_counter_results.scbf1", bool notify = true);
     std::string resultsSummary() const;
     std::uint64_t edgeRechecks() const { return m_edgeRechecks; }
     std::uint64_t validationRetries() const { return m_validationRetries; }
@@ -480,6 +485,8 @@ private:
     cocos2d::CCNode* m_timelineNode = nullptr;
     cocos2d::CCDrawNode* m_timelineDraw = nullptr;
     cocos2d::CCLabelBMFont* m_timelineLabel = nullptr;
+    cocos2d::CCNode* m_introNode = nullptr;
+    int m_introFrames = 0;
     bool m_loadedSession = false;
     int m_checkRepeats = 1;
     std::uint64_t m_edgeRechecks = 0;

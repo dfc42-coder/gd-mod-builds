@@ -845,6 +845,7 @@ void Controller::afterTick(PlayLayer* layer) {
     moveRings(layer);
     updatePrecisionHUD(layer);
     updateTimeline(layer);
+    updateIntroCard(layer);
     if (!m_hud && countersOn()) buildHUD();
 
     if (m_phase == Phase::Recording && !m_started &&

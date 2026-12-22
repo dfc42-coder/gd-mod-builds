@@ -315,7 +315,7 @@ protected:
     int m_sessionIndex = 0;
     int m_rowIndex = 0;
     std::string m_compareText = "";
-    static constexpr int kPageCount = 10;
+    static constexpr int kPageCount = 11;
 
     static CCLabelBMFont* label(CCNode* parent, const char* text, const char* font, float scale, CCPoint pos, CCPoint anchor = {0.5f, 0.5f}, GLubyte opacity = 255) {
         auto* l = CCLabelBMFont::create(text, font);
@@ -422,7 +422,8 @@ protected:
             frame_windows::Controller::get().buildHUD();
         }
         if (id == "show-timeline") frame_windows::Controller::get().refreshTimeline();
-        if (id == "show-ms") frame_windows::Controller::get().buildHUD();
+        if (id == "show-ms" || id == "show-hz") frame_windows::Controller::get().buildHUD();
+        if (id == "show-intro-card" && !value) frame_windows::Controller::get().clearIntroCard();
         syncToggles();
     }
 
@@ -912,6 +913,28 @@ protected:
         pageButton("Clear", {155.f, -69.5f}, menu_selector(FrameWindowsPopup::onClearResults), 0.34f);
     }
 
+    void onExportBreakdown(CCObject*) {
+        frame_windows::Controller::get().exportBreakdown();
+    }
+    void onExportScbf(CCObject*) {
+        frame_windows::Controller::get().exportScbf();
+    }
+    void onImportScbf(CCObject*) {
+        frame_windows::Controller::get().importScbf();
+        updatePage();
+    }
+
+    void buildShowcasePage() {
+        pageToggle("show-intro-card", "Intro Card:", {19.f, 76.5f}, {175.f, 76.5f});
+        pageToggle("show-timeline", "Input Timeline:", {19.f, 47.5f}, {175.f, 47.5f});
+        pageToggle("show-ms", "Show Milliseconds:", {19.f, 18.5f}, {175.f, 18.5f});
+        pageToggle("show-hz", "Show Window Hz:", {19.f, -11.5f}, {175.f, -11.5f});
+        pageToggle("alignment-scan", "Alignment Scan (slow):", {19.f, -40.5f}, {175.f, -40.5f});
+        pageButton("Breakdown", {38.f, -69.5f}, menu_selector(FrameWindowsPopup::onExportBreakdown), 0.34f);
+        pageButton("SCBF Exp", {108.f, -69.5f}, menu_selector(FrameWindowsPopup::onExportScbf), 0.34f);
+        pageButton("SCBF Imp", {180.f, -69.5f}, menu_selector(FrameWindowsPopup::onImportScbf), 0.34f);
+    }
+
     void buildResultsPage() {
         auto& c = frame_windows::Controller::get();
         std::string note = c.notes();
@@ -943,10 +966,14 @@ protected:
         if (!results.empty()) {
             auto const& r = results[static_cast<std::size_t>(m_editIndex)];
             std::string note = r.comment;
-            if (note.size() > 14) note = note.substr(0, 11) + "...";
-            summary = fmt::format("#{}/{} F{} P:{:.2f} R:{:.2f}{}{} {}",
+            if (note.size() > 10) note = note.substr(0, 8) + "...";
+            std::string align;
+            if (r.alignVariants > 0) {
+                align = fmt::format(" A:{:.1f}-{:.1f}{}", r.alignMin, r.alignMax, r.alignCut ? "~" : "+");
+            }
+            summary = fmt::format("#{}/{} F{} P:{:.2f} R:{:.2f}{}{}{} {}",
                 m_editIndex + 1, results.size(), r.frame, r.pressWindow, r.releaseWindow,
-                r.hold ? " H" : "", r.manual ? " M" : "", note.empty() ? "-" : note);
+                r.hold ? " H" : "", r.manual ? " M" : "", align, note.empty() ? "-" : note);
         }
         pageLabelRow(summary.c_str(), {19.f, 76.5f}, 0.275f);
         pageButton("Prev", {15.f, 47.f}, menu_selector(FrameWindowsPopup::onEditPrev), 0.34f);
@@ -979,6 +1006,7 @@ protected:
         if (p == 7) { buildRecorderPage(); return; }
         if (p == 8) { buildSessionsPage(); return; }
         if (p == 9) { buildRowsPage(); return; }
+        if (p == 10) { buildShowcasePage(); return; }
         if (p == 3) {
             pageLabelRow("Max Window:", {19.f, 76.5f}, 0.32f);
             auto* spr = ButtonSprite::create(

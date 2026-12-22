@@ -300,6 +300,10 @@ struct WindowResult {
     double laterWindow = 0.0;
     double releaseEarlier = 0.0;
     double releaseLater = 0.0;
+    double alignMin = 0.0;
+    double alignMax = 0.0;
+    int alignVariants = 0;
+    bool alignCut = false;
 };
 
 struct RingMarker {

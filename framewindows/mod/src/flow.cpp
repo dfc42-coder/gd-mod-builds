@@ -150,6 +150,7 @@ void Controller::resetAll() {
     clearHUD();
     clearPrecisionHUD();
     clearTimeline();
+    clearIntroCard();
     clearSnaps();
     m_clicks.clear();
     m_jumps.clear();

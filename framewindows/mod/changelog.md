@@ -1,3 +1,11 @@
+# 3.8.0
+- Alignment scan (opt-in): re-tests each click with the previous click shifted by ±1 frame at its window edge, stores min/max variants and cut flag (shown in editor/breakdown).
+- Showcase page: intro card toggle/content (macro, summary, L* sigma/s, accuracy/CBF rate), input timeline toggle, ms/Hz marker toggles, breakdown export.
+- Breakdown export: NaN-style individual/grouped frame windows + precision + wider-than-band count to window_counter_breakdown.txt / exports/breakdown.txt.
+- Best-effort native .scbf1 support: reverse-engineered v1 header/FNV-1a64 checksum/action layout writer + parser; import .scbf1 macros and results, export results as .scbf1.
+- Show window Hz on markers (240 / window) alongside optional ms.
+- Preserved v3.7.0 features and Jade overlay / xDBot 3-panel layout (now 11 pages).
+
 # 3.7.0
 - Compared against Jade Counter, Antic's Counter, Krono, OpenFrameCounter and lasokar/hyper-5 Frame Window Counter: filled the main gaps.
 - NaNDL L* precision calculator (Base, Nerve, Fatigue, CPS, and 4 composites) with configurable TPS/respawn/target/kT/kU/kC + live bottom-left Precision HUD and auto-calc on level finish.

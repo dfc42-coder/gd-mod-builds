@@ -1,6 +1,8 @@
 #include "Controller.hpp"
 #include "Macro.hpp"
 #include "Precision.hpp"
+#include "Rows.hpp"
+#include "Scbf.hpp"
 #include <Geode/ui/Notification.hpp>
 #include <matjson.hpp>
 #include <fstream>
@@ -11,6 +13,7 @@
 #include <cmath>
 #include <cstddef>
 #include <cctype>
+#include <map>
 
 using namespace geode::prelude;
 using namespace cocos2d;
@@ -51,6 +54,10 @@ matjson::Value resultsObject(Controller const& controller) {
             {"laterWindow", r.laterWindow},
             {"releaseEarlier", r.releaseEarlier},
             {"releaseLater", r.releaseLater},
+            {"alignMin", r.alignMin},
+            {"alignMax", r.alignMax},
+            {"alignVariants", r.alignVariants},
+            {"alignCut", r.alignCut},
         }));
     }
     return matjson::makeObject({
@@ -139,6 +146,10 @@ WindowResult parseResult(matjson::Value const& item) {
     if (item.contains("laterWindow")) r.laterWindow = item["laterWindow"].asDouble().unwrapOr(0.0);
     if (item.contains("releaseEarlier")) r.releaseEarlier = item["releaseEarlier"].asDouble().unwrapOr(0.0);
     if (item.contains("releaseLater")) r.releaseLater = item["releaseLater"].asDouble().unwrapOr(0.0);
+    if (item.contains("alignMin")) r.alignMin = item["alignMin"].asDouble().unwrapOr(0.0);
+    if (item.contains("alignMax")) r.alignMax = item["alignMax"].asDouble().unwrapOr(0.0);
+    if (item.contains("alignVariants")) r.alignVariants = static_cast<int>(item["alignVariants"].asInt().unwrapOr(0));
+    if (item.contains("alignCut")) r.alignCut = item["alignCut"].asBool().unwrapOr(false);
     return r;
 }
 }
@@ -490,6 +501,176 @@ bool Controller::mergeSession(std::string const& name, bool notify) {
     saveResults();
     if (notify) Notification::create(fmt::format("Merged {} windows from {}", added, clean), NotificationIcon::Success, 2.0f)->show();
     return true;
+}
+
+bool Controller::exportBreakdown(bool notify) {
+    try {
+        std::string out;
+        out += "Window Counter breakdown\n";
+        out += fmt::format("Macro: {}\n", MacroPlayback::macroName().empty() ? "none" : MacroPlayback::macroName());
+        out += fmt::format("Windows: {}\n", m_results.size());
+        out += fmt::format("Summary: {}\n", resultsSummary());
+        out += fmt::format("Accuracy: {}\n", accuracyMode());
+        int cbfSteps = 100;
+        try { cbfSteps = static_cast<int>(Mod::get()->getSettingValue<int64_t>("cbf-steps")); } catch (...) {}
+        out += fmt::format("CBF Polling: {} steps/tick = {} Hz\n", cbfSteps, cbfSteps * 240);
+        if (wc_precision::hasData()) {
+            out += "Precision:\n";
+            for (int i = 0; i < wc_precision::kMetricCount; ++i) {
+                out += fmt::format("  {}: {}\n", wc_precision::metricName(i),
+                                   wc_precision::formatValue(i, wc_precision::finalValue(i)));
+            }
+        }
+        out += "\nIndividual Frame Windows:\n";
+        std::map<std::string, int> grouped;
+        int idx = 1;
+        for (auto const& r : m_results) {
+            double fw = r.pressWindow > 0 ? r.pressWindow : r.releaseWindow;
+            std::string win = fw > 0 ? fmt::format("{:.3f}", fw) : std::string("?");
+            grouped[win]++;
+            std::string extra;
+            if (r.player2) extra += " P2";
+            if (r.hold) extra += " hold";
+            if (r.manual) extra += " manual";
+            if (r.alignVariants > 0) {
+                extra += fmt::format(" align:{:.2f}..{:.2f}{}", r.alignMin, r.alignMax, r.alignCut ? "~" : "");
+            }
+            if (!r.comment.empty()) extra += " [" + r.comment + "]";
+            out += fmt::format("#{} F{} press {}f release {}f{} \n", idx++, r.frame, win,
+                               r.releaseWindow > 0 ? fmt::format("{:.3f}", r.releaseWindow) : "-", extra);
+        }
+        out += "\nGrouped Frame Windows:\n";
+        for (auto const& [win, count] : grouped) {
+            out += fmt::format("  {}f: {}\n", win, count);
+        }
+        out += "\nOther windows (wider than highest band):\n";
+        double maxBand = static_cast<double>(windowMax());
+        if (wc_rows::customEnabled() && !wc_rows::presets().empty()) {
+            maxBand = 0.0;
+            for (auto const& p : wc_rows::presets()) maxBand = std::max(maxBand, p.maxWindow);
+        }
+        int wider = 0;
+        for (auto const& r : m_results) {
+            double fw = r.pressWindow > 0 ? r.pressWindow : r.releaseWindow;
+            if (fw > maxBand) ++wider;
+        }
+        out += fmt::format("  {} inputs wider than {}f\n", wider, maxBand);
+        auto dir = saveDir();
+        std::error_code ec;
+        std::filesystem::create_directories(dir / "exports", ec);
+        bool ok = writeText(dir / "window_counter_breakdown.txt", out);
+        ok = writeText(dir / "exports" / "breakdown.txt", out) && ok;
+        if (notify) {
+            Notification::create(ok ? "Breakdown saved to window_counter_breakdown.txt" : "Breakdown export failed",
+                                 ok ? NotificationIcon::Success : NotificationIcon::Error, 2.0f)->show();
+        }
+        return ok;
+    } catch (...) {
+        if (notify) Notification::create("Breakdown export failed", NotificationIcon::Error, 2.0f)->show();
+        return false;
+    }
+}
+
+bool Controller::exportScbf(std::string const& filename, bool notify) {
+    try {
+        std::filesystem::path path(filename);
+        if (!path.is_absolute()) path = saveDir() / path;
+        wc_scbf::Replay rep;
+        rep.tps = 240.0;
+        struct Ev { double t; std::uint64_t raw; std::uint8_t type; bool down; bool p2; double win; };
+        std::vector<Ev> evs;
+        for (auto const& r : m_results) {
+            if (r.pressWindow > 0) {
+                evs.push_back({static_cast<double>(r.frame), static_cast<std::uint64_t>(std::llround(static_cast<double>(r.frame) * 1000000.0)),
+                               1, true, r.player2, r.pressWindow});
+            }
+            if (r.releaseWindow > 0 && r.releaseFrame >= 0) {
+                evs.push_back({static_cast<double>(r.releaseFrame), static_cast<std::uint64_t>(std::llround(static_cast<double>(r.releaseFrame) * 1000000.0)),
+                               1, false, r.player2, r.releaseWindow});
+            }
+        }
+        std::stable_sort(evs.begin(), evs.end(), [](Ev const& a, Ev const& b) {
+            if (a.t != b.t) return a.t < b.t;
+            return a.down && !b.down;
+        });
+        for (auto const& e : evs) {
+            wc_scbf::Action a;
+            a.timeRaw = e.raw;
+            a.type = e.type;
+            a.flag0 = e.down;
+            a.flag1 = e.p2;
+            a.f2 = e.win;
+            rep.actions.push_back(a);
+        }
+        std::string err;
+        bool ok = wc_scbf::writeFile(path, rep, &err);
+        if (!ok && notify) Notification::create("SCBF export failed: " + err, NotificationIcon::Error, 2.2f)->show();
+        else if (notify) Notification::create(fmt::format("Exported .scbf1 ({} actions)", rep.actions.size()), NotificationIcon::Success, 2.0f)->show();
+        return ok;
+    } catch (...) {
+        if (notify) Notification::create("SCBF export failed", NotificationIcon::Error, 2.0f)->show();
+        return false;
+    }
+}
+
+bool Controller::importScbf(std::string const& filename, bool notify) {
+    try {
+        std::filesystem::path path(filename);
+        if (!path.is_absolute()) path = saveDir() / path;
+        wc_scbf::Replay rep;
+        std::string err;
+        if (!wc_scbf::parseFile(path, rep, &err)) {
+            if (notify) Notification::create("SCBF import failed: " + err, NotificationIcon::Error, 2.2f)->show();
+            return false;
+        }
+        std::vector<WindowResult> loaded;
+        int lastPress[2] = {-1, -1};
+        for (auto const& a : rep.actions) {
+            if (a.type < 1 || a.type > 3) continue;
+            int p = a.flag1 ? 1 : 0;
+            int frame = static_cast<int>(std::llround(static_cast<double>(a.timeRaw) / 1000000.0));
+            if (a.flag0) {
+                WindowResult r;
+                r.frame = frame;
+                r.pressWindow = a.f2;
+                r.player2 = p != 0;
+                r.manual = true;
+                r.comment = "scbf";
+                loaded.push_back(r);
+                lastPress[p] = static_cast<int>(loaded.size()) - 1;
+            } else if (lastPress[p] >= 0) {
+                auto& r = loaded[static_cast<std::size_t>(lastPress[p])];
+                r.releaseFrame = frame;
+                r.releaseWindow = a.f2;
+                lastPress[p] = -1;
+            } else {
+                WindowResult r;
+                r.frame = frame;
+                r.releaseFrame = frame;
+                r.releaseWindow = a.f2;
+                r.player2 = p != 0;
+                r.manual = true;
+                r.comment = "scbf";
+                loaded.push_back(r);
+            }
+        }
+        if (loaded.empty()) {
+            if (notify) Notification::create(".scbf1 has no playable actions", NotificationIcon::Warning, 2.0f)->show();
+            return false;
+        }
+        std::stable_sort(loaded.begin(), loaded.end(), [](WindowResult const& a, WindowResult const& b) {
+            return a.frame < b.frame;
+        });
+        m_results = std::move(loaded);
+        m_loadedSession = true;
+        wc_precision::markDirty();
+        rebuildRingsFromResults();
+        if (notify) Notification::create(fmt::format("Imported .scbf1 ({} windows)", m_results.size()), NotificationIcon::Success, 2.0f)->show();
+        return true;
+    } catch (...) {
+        if (notify) Notification::create("SCBF import failed", NotificationIcon::Error, 2.0f)->show();
+        return false;
+    }
 }
 
 bool Controller::exportFwc(std::string const& filename, bool notify) {

@@ -278,7 +278,8 @@ PathState Controller::runPath(
         earliest = std::min(earliest, targetPress);
     }
     const auto desiredSource = std::max<std::int64_t>(0, earliest - 1);
-    auto const* source = findHist(job.player1, desiredSource);
+    auto const* source = findHist(job.player1,
+        m_sourceOverride >= 0 ? m_sourceOverride : desiredSource);
     if (!source || !source->state) return result;
 
     const bool oldDebugDraw = layer->m_isDebugDrawEnabled;
@@ -1079,6 +1080,67 @@ bool Controller::scanClick(PlayLayer* layer, ClickJob& job) {
     }
     if (measureRelease) job.releaseDone = true;
 
+    // Alignment scan: move the previous click to ±1 frame and re-test this
+    // click's window (fast NaN-style alignment check; opt-in setting).
+    double alignMin = showPress ? pressWindow : 0.0;
+    double alignMax = showPress ? pressWindow : 0.0;
+    int alignVariants = 0;
+    bool alignCut = false;
+    bool doAlign = false;
+    try { doAlign = Mod::get()->getSettingValue<bool>("alignment-scan"); } catch (...) {}
+    if (doAlign && measurePress && !skipped && !pressOver && showPress && !m_platformer) {
+        ClickJob const* prev = nullptr;
+        for (auto const& c : m_clicks) {
+            if (&c == &job || !c.activated || (c.player1 != job.player1)) continue;
+            if (c.clickIndex >= job.clickIndex) continue;
+            if (!prev || c.clickIndex > prev->clickIndex) prev = &c;
+        }
+        if (prev && prev->pressOrder != kNoOrder) {
+            struct Saved { InputEvent* ev; std::int64_t frame; double exact; };
+            std::vector<Saved> saved;
+            for (auto& ev : m_events) {
+                if (ev.order == prev->pressOrder ||
+                    (prev->releaseOrder != kNoOrder && ev.order == prev->releaseOrder)) {
+                    saved.push_back({&ev, ev.frame, ev.exactTime});
+                }
+            }
+            if (!saved.empty()) {
+                const auto oldOverride = m_sourceOverride;
+                const double oldFrac = m_fracShift;
+                for (int delta : {-1, 1}) {
+                    for (auto& ev : m_events) {
+                        if (ev.order == prev->pressOrder ||
+                            (prev->releaseOrder != kNoOrder && ev.order == prev->releaseOrder)) {
+                            ev.frame += delta;
+                            ev.exactTime = static_cast<double>(ev.frame);
+                        }
+                    }
+                    m_sourceOverride = std::max<std::int64_t>(
+                        0, prev->pressFrame - std::llabs(static_cast<std::int64_t>(delta)) - 1);
+                    auto base = runPath(layer, job, ScanAxis::Press, 0, false, -1, true);
+                    if (sameJump(job, base) && base.resolveFrame >= 0) {
+                        double w = 0.0;
+                        std::uint64_t checks = 0;
+                        bool over = false;
+                        scanRoute(layer, job, base, ScanAxis::Press, w, checks, over);
+                        if (!over && w > 0.0) {
+                            alignMin = alignMin > 0 ? std::min(alignMin, w) : w;
+                            alignMax = std::max(alignMax, w);
+                            ++alignVariants;
+                            if (alignMin + 1e-6 < pressWindow) alignCut = true;
+                        }
+                    }
+                    for (auto const& sv : saved) {
+                        sv.ev->frame = sv.frame;
+                        sv.ev->exactTime = sv.exact;
+                    }
+                }
+                m_sourceOverride = oldOverride;
+                m_fracShift = oldFrac;
+            }
+        }
+    }
+
     addRing(layer, job, pressWindow, releaseWindow, showPress, showRelease);
     m_checks += pressChecks + releaseChecks;
     WindowResult wr;
@@ -1096,6 +1158,10 @@ bool Controller::scanClick(PlayLayer* layer, ClickJob& job) {
     wr.laterWindow = pressLater;
     wr.releaseEarlier = releaseEarlier;
     wr.releaseLater = releaseLater;
+    wr.alignMin = alignMin;
+    wr.alignMax = alignMax;
+    wr.alignVariants = alignVariants;
+    wr.alignCut = alignCut;
     m_results.push_back(wr);
     saveResults();
 

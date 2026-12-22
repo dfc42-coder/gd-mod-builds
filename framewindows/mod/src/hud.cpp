@@ -1,6 +1,7 @@
 #include "Controller.hpp"
 #include "Precision.hpp"
 #include "Rows.hpp"
+#include "Macro.hpp"
 #include <cmath>
 #include <Geode/utils/string.hpp>
 #include <system_error>
@@ -270,11 +271,15 @@ cocos2d::CCNode* Controller::newRing(double windowFrames) {
     ring->drawCircle({0.f, 0.f}, 9.0f, clear, 3.0f, colored, 96);
     marker->addChild(ring);
 
-    const auto text = windowFrames <= 0.0
-        ? std::string("X")
-        : (Mod::get()->getSettingValue<bool>("show-ms")
-            ? fmt::format("{:.3f} ({:.1f}ms)", windowFrames, windowFrames * 1000.0 / 240.0)
-            : fmt::format("{:.3f}", windowFrames));
+    std::string text = windowFrames <= 0.0 ? std::string("X") : fmt::format("{:.3f}", windowFrames);
+    if (windowFrames > 0.0) {
+        if (Mod::get()->getSettingValue<bool>("show-ms")) {
+            text += fmt::format(" ({:.1f}ms)", windowFrames * 1000.0 / 240.0);
+        }
+        if (Mod::get()->getSettingValue<bool>("show-hz")) {
+            text += fmt::format(" ({:.1f}Hz)", 240.0 / std::max(0.001, windowFrames));
+        }
+    }
     if (auto* label = cocos2d::CCLabelBMFont::create(text.c_str(), "bigFont.fnt")) {
         label->setAnchorPoint({1.f, .5f});
         label->setPosition({-14.f, 0.f});
@@ -528,6 +533,69 @@ void Controller::updateTimeline(PlayLayer* layer) {
             m_timelineLabel->setString(fmt::format("Frame {}", now).c_str());
         }
     }
+}
+
+}
+
+namespace frame_windows {
+
+void Controller::clearIntroCard() {
+    if (m_introNode) {
+        if (m_introNode->getParent()) m_introNode->removeFromParentAndCleanup(true);
+        m_introNode = nullptr;
+    }
+    m_introFrames = 0;
+}
+
+void Controller::updateIntroCard(PlayLayer* layer) {
+    if (!layer || layer != m_level) return;
+    bool enabled = false;
+    try { enabled = Mod::get()->getSettingValue<bool>("show-intro-card"); } catch (...) {}
+    if (!enabled) {
+        if (m_introNode) clearIntroCard();
+        return;
+    }
+    if (!m_introNode) {
+        auto win = cocos2d::CCDirector::sharedDirector()->getWinSize();
+        auto* root = cocos2d::CCNode::create();
+        if (!root) return;
+        root->setPosition({win.width / 2.f, win.height / 2.f + 40.f});
+        root->setID("window-counter-intro-card"_spr);
+        if (auto* bg = cocos2d::CCScale9Sprite::create("square02b_001.png")) {
+            bg->setContentSize({350.f, 126.f});
+            bg->setColor({0, 0, 0});
+            bg->setOpacity(165);
+            root->addChild(bg, 0);
+        }
+        auto addLine = [&](std::string const& text, float y, float scale, cocos2d::ccColor3B color) {
+            auto* lbl = cocos2d::CCLabelBMFont::create(text.c_str(), "bigFont.fnt");
+            if (!lbl) return;
+            lbl->setPosition({0.f, y});
+            lbl->setScale(scale);
+            lbl->setColor(color);
+            lbl->setOpacity(235);
+            root->addChild(lbl, 1);
+        };
+        addLine("WINDOW COUNTER", 42.f, 0.56f, {255, 208, 80});
+        addLine(fmt::format("Macro: {}", MacroPlayback::hasMacro() ? MacroPlayback::macroName() : std::string("none")), 20.f, 0.30f, {225, 232, 245});
+        addLine(resultsSummary(), -2.f, 0.30f, {150, 220, 255});
+        std::string prec = "L*: --";
+        if (wc_precision::hasData()) {
+            prec = fmt::format("L* {} sigma/s", wc_precision::formatValue(0, wc_precision::finalValue(0)));
+        }
+        addLine(prec, -24.f, 0.32f, {140, 255, 180});
+        int cbfSteps = 100;
+        try { cbfSteps = static_cast<int>(Mod::get()->getSettingValue<int64_t>("cbf-steps")); } catch (...) {}
+        std::string foot = fmt::format("Accuracy: {} | CBF {} Hz | Windows: {}", accuracyMode(),
+                                       cbfSteps * 240, m_results.size());
+        addLine(foot, -46.f, 0.25f, {185, 195, 215});
+        layer->addChild(root, 1000003);
+        m_introNode = root;
+        m_introFrames = 0;
+        return;
+    }
+    ++m_introFrames;
+    if (m_introFrames > 180) clearIntroCard();
 }
 
 }
