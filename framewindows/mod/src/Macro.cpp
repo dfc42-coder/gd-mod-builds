@@ -74,6 +74,9 @@ void addScanDir(std::vector<std::filesystem::path>& out, std::filesystem::path c
         for (auto* e : kMacroExts) {
             if (ext == e) { known = true; break; }
         }
+        auto fname = entry.path().filename().string();
+        if (fname.rfind("window_counter_", 0) == 0) known = false;
+        if (fname.rfind("share_", 0) == 0 || fname == "render.json") known = false;
         if (known) out.push_back(entry.path());
     }
 }
@@ -800,14 +803,23 @@ bool loadLatest(std::string* error) {
         if (error) *error = "No macros found";
         return false;
     }
-    // Prefer Pathfinder's latest.gdr2 if present, otherwise try newest files in order.
+    // Prefer Pathfinder's latest.gdr2 if present.
     for (auto const& p : files) {
         if (p.filename().string() == "latest.gdr2") {
             if (loadFile(p, error)) return true;
         }
     }
+    // Then real replay/macro files (binary/text) before JSON imports.
+    auto lowExt = [](std::filesystem::path const& p) {
+        auto e = p.extension().string();
+        std::transform(e.begin(), e.end(), e.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+        return e;
+    };
     for (auto const& p : files) {
-        if (loadFile(p, error)) return true;
+        if (lowExt(p) != ".json" && loadFile(p, error)) return true;
+    }
+    for (auto const& p : files) {
+        if (lowExt(p) == ".json" && loadFile(p, error)) return true;
     }
     if (error) *error = "No valid macro found";
     return false;

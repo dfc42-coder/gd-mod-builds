@@ -248,7 +248,7 @@ struct ClickJob {
     bool canScan = false;
 
     bool keepHold = true;
-
+    bool releaseFixed = false;
     bool ignoreHit = false;
 };
 

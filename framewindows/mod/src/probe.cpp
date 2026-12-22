@@ -260,6 +260,15 @@ PathState Controller::runPath(
                 releaseTime = pressTime + static_cast<double>(job.heldFrames);
             } else if (!job.keepHold || releaseAt < pressAt) {
                 targetRelease = -1;
+            } else if (job.releaseFixed) {
+                // Tap modes (cube/ball/UFO/spider/swing): move the press alone
+                // with the release fixed, matching NaN/Jade counting; if the
+                // press reaches/passes its release, move the release along.
+                targetRelease = releaseAt;
+                if (targetRelease <= targetPress) {
+                    targetRelease = targetPress + std::max<std::int64_t>(1, releaseAt - pressAt);
+                }
+                releaseTime = static_cast<double>(targetRelease);
             } else {
                 const auto holdFrames = releaseAt - pressAt;
                 targetRelease = targetPress + holdFrames;
@@ -1056,6 +1065,15 @@ bool Controller::scanClick(PlayLayer* layer, ClickJob& job) {
     bool releaseOver = false;
     const bool ignoreRelease = !canRelease || noReleaseWin(job);
 
+    bool skipUseless = true;
+    try { skipUseless = Mod::get()->getSettingValue<bool>("skip-useless-clicks"); } catch (...) {}
+    if (measurePress && !skipped && skipUseless && !baseline.died) {
+        auto noClick = runPath(layer, job, ScanAxis::Press, 0, true, baseline.resolveFrame, false);
+        if (noClick.started && !noClick.died && noClick.resolveFrame >= baseline.resolveFrame) {
+            skipped = true;
+        }
+    }
+
     double pressEarlier = 0.0, pressLater = 0.0;
     double releaseEarlier = 0.0, releaseLater = 0.0;
     if (measurePress && !skipped) {
@@ -1068,17 +1086,16 @@ bool Controller::scanClick(PlayLayer* layer, ClickJob& job) {
                   &releaseEarlier, &releaseLater);
     }
 
-    const bool showPress = measurePress && (
-        skipped ? inRange(0) : (!pressOver && inRange(pressWindow))
-    );
-    const bool showRelease = measureRelease && !ignoreRelease &&
+    const bool showPress = measurePress && !skipped && !pressOver && inRange(pressWindow);
+    const bool showRelease = !skipped && measureRelease && !ignoreRelease &&
         !releaseOver && inRange(releaseWindow);
 
     if (measurePress) {
         job.pressDone = true;
-        ++m_measured;
+        if (!skipped) ++m_measured;
     }
     if (measureRelease) job.releaseDone = true;
+    if (skipped) return false;
 
     // Alignment scan: move the previous click to ±1 frame and re-test this
     // click's window (fast NaN-style alignment check; opt-in setting).

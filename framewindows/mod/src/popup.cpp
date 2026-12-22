@@ -9,6 +9,7 @@
 #include <Geode/ui/Popup.hpp>
 #include <Geode/ui/TextInput.hpp>
 #include <functional>
+#include <cctype>
 #include <algorithm>
 #include <filesystem>
 #include <utility>
@@ -300,7 +301,7 @@ public:
 
 // xDBot-style 3-panel menu: left top "Frame Windows", left bottom "Optimization",
 // right "Settings" with GD checkboxes and paged rows.
-class FrameWindowsPopup : public geode::Popup {
+class FrameWindowsPopup : public geode::Popup, public TextInputDelegate {
 protected:
     CCMenu* m_root = nullptr;
     CCLabelBMFont* m_pageLabel = nullptr;
@@ -316,6 +317,15 @@ protected:
     int m_rowIndex = 0;
     std::string m_sessionFilter;
     std::string m_compareText = "";
+    CCLabelBMFont* m_macroActionsLabel = nullptr;
+    CCMenuItemToggler* m_recordToggle = nullptr;
+    CCMenuItemToggler* m_playToggle = nullptr;
+    CCMenuItemToggler* m_previewToggle = nullptr;
+    CCTextInputNode* m_widthInput = nullptr;
+    CCTextInputNode* m_heightInput = nullptr;
+    CCTextInputNode* m_bitrateInput = nullptr;
+    CCTextInputNode* m_fpsInput = nullptr;
+    CCTextInputNode* m_codecInput = nullptr;
     static constexpr int kPageCount = 12;
 
     static CCLabelBMFont* label(CCNode* parent, const char* text, const char* font, float scale, CCPoint pos, CCPoint anchor = {0.5f, 0.5f}, GLubyte opacity = 255) {
@@ -429,7 +439,7 @@ protected:
             id == "show-last-window" || id == "play-tag" || id == "count-releases") {
             frame_windows::Controller::get().buildHUD();
         }
-        syncToggles();
+        // xDBot toggles callback before sprite flip; don't re-toggle here.
     }
 
     void syncToggles() {
@@ -459,7 +469,6 @@ protected:
         if (m_leftMaxSpr) m_leftMaxSpr->setString(next);
         if (m_pageMaxSpr) m_pageMaxSpr->setString(next);
         frame_windows::Controller::get().buildHUD();
-        syncToggles();
     }
 
     void onPage(CCObject* sender) {
@@ -1044,6 +1053,122 @@ protected:
         pageButton("SCBF Imp", {230.f, -69.5f}, menu_selector(FrameWindowsPopup::onImportScbf), 0.28f);
     }
 
+    void updateMacroActionsLabel() {
+        if (!m_macroActionsLabel) return;
+        if (MacroRecorder::recording()) {
+            m_macroActionsLabel->setString(fmt::format("Rec: {}", MacroRecorder::count()).c_str());
+        } else if (MacroPlayback::hasMacro()) {
+            m_macroActionsLabel->setString(fmt::format("Actions: {}", MacroPlayback::macroCount()).c_str());
+        } else {
+            m_macroActionsLabel->setString("Actions: 0");
+        }
+    }
+    void onRecordToggle(CCObject* sender) {
+        auto* t = typeinfo_cast<CCMenuItemToggler*>(sender);
+        if (!t) return;
+        bool on = !t->isToggled();
+        if (on) {
+            if (m_playToggle) m_playToggle->toggle(false);
+            if (MacroPlayback::playing()) MacroPlayback::stop();
+            MacroRecorder::start();
+        } else {
+            MacroRecorder::stop();
+        }
+        updateMacroActionsLabel();
+    }
+    void onPlayToggle(CCObject* sender) {
+        auto* t = typeinfo_cast<CCMenuItemToggler*>(sender);
+        if (!t) return;
+        bool on = !t->isToggled();
+        if (on) {
+            if (m_recordToggle) m_recordToggle->toggle(false);
+            if (MacroRecorder::recording()) MacroRecorder::stop();
+            if (!MacroPlayback::hasMacro()) {
+                std::string err;
+                if (!MacroPlayback::loadLatest(&err)) {
+                    Notification::create("Load a macro first: " + err, NotificationIcon::Warning, 2.2f)->show();
+                    return;
+                }
+            }
+            MacroPlayback::start();
+        } else {
+            MacroPlayback::stop();
+        }
+        updateMacroActionsLabel();
+    }
+    void onPreviewToggle(CCObject* sender) {
+        auto* t = typeinfo_cast<CCMenuItemToggler*>(sender);
+        if (!t) return;
+        bool on = !t->isToggled();
+        auto& c = frame_windows::Controller::get();
+        if (on) c.startPreview();
+        else c.stopPreview();
+        if (t->isToggled() != on && false) {}
+    }
+    void onSavePanel(CCObject*) {
+        if (MacroRecorder::hasRecording()) {
+            std::string err;
+            if (!MacroRecorder::saveDefault(&err)) {
+                Notification::create("Save failed: " + err, NotificationIcon::Error, 2.0f)->show();
+            }
+        } else {
+            frame_windows::Controller::get().saveResultsTo("window_counter_results.json");
+        }
+    }
+    void onEditPanel(CCObject*) {
+        m_page = 5;
+        updatePage();
+    }
+    void onOpenResultsPanel(CCObject*) {
+        m_page = 4;
+        updatePage();
+    }
+    void onOpenShowcasePanel(CCObject*) {
+        m_page = 10;
+        updatePage();
+    }
+    void onInfoButton(CCObject*) {
+        FLAlertLayer::create(
+            "Window Counter",
+            fmt::format("Window Counter {}\nNaN GD/Jade-style frame window counter.\nLeft toggles: Record/Play macro; Render Start = playback preview (no video).", Mod::get()->getVersion().toVString()).c_str(),
+            "OK")->show();
+    }
+    void textChanged(CCTextInputNode* node) override {
+        if (!node) return;
+        auto parseClamped = [](std::string const& text, int lo, int hi, int fallback) {
+            try {
+                int v = std::stoi(text);
+                return std::clamp(v, lo, hi);
+            } catch (...) { return fallback; }
+        };
+        if (node == m_widthInput) {
+            int v = parseClamped(node->getString(), 12, 240, 12);
+            static const int presets[] = {12, 17, 30, 60, 120, 240};
+            int best = presets[0];
+            for (int p : presets) {
+                if (std::abs(p - v) < std::abs(best - v)) best = p;
+            }
+            Mod::get()->setSettingValue<std::string>("maximum-window-frames", std::to_string(best));
+            frame_windows::Controller::get().buildHUD();
+        } else if (node == m_heightInput) {
+            int v = parseClamped(node->getString(), 10, 1000, 100);
+            Mod::get()->setSettingValue<int64_t>("cbf-steps", v);
+        } else if (node == m_bitrateInput) {
+            int v = parseClamped(node->getString(), 1, 5, 3);
+            Mod::get()->setSettingValue<std::string>("decimal-places", std::to_string(v));
+            frame_windows::Controller::get().buildHUD();
+        } else if (node == m_fpsInput) {
+            int v = parseClamped(node->getString(), 10, 240, 240);
+            Mod::get()->setSettingValue<int64_t>("lock-delta-tps", v);
+        } else if (node == m_codecInput) {
+            std::string text = node->getString();
+            std::string low = text;
+            std::transform(low.begin(), low.end(), low.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+            Mod::get()->setSettingValue<std::string>("counter-preset", low.find("jade") != std::string::npos ? "Jade" : "NaN GD");
+            frame_windows::Controller::get().buildHUD();
+        }
+    }
+
     void buildResultsPage() {
         auto& c = frame_windows::Controller::get();
         std::string note = c.notes();
@@ -1224,78 +1349,139 @@ protected:
         panel(m_root, {-212.f, 0.f}, {275.f, 169.f});
         panel(m_root, {103.f, 2.f}, {313.f, 339.f}, false);
 
-        // ================= LEFT TOP: Frame Windows =================
-        label(m_root, "Window Counter", "goldFont.fnt", 0.52f, {-116.5f, 112.f});
-        label(m_root, "xDBot UI", "chatFont.fnt", 0.42f, {-201.f, 109.f}, {0.f, 0.5f}, 120);
+        // ================= LEFT TOP: Macro (xDBot exact layout) =================
+        label(m_root, "Macro", "goldFont.fnt", 0.575f, {-116.5f, 112.f});
+        m_macroActionsLabel = label(m_root, "Actions: 0", "chatFont.fnt", 0.45f, {-201.f, 110.f}, {0.f, 0.5f}, 83);
 
         auto* on = CCSprite::createWithSpriteFrameName("GJ_checkOn_001.png");
         auto* off = CCSprite::createWithSpriteFrameName("GJ_checkOff_001.png");
-        auto* ringT = CCMenuItemToggler::create(off, on, this, menu_selector(FrameWindowsPopup::onToggle));
-        ringT->setPosition({-161.5f, 78.f});
-        ringT->setScale(0.775f);
-        ringT->toggle(Mod::get()->getSettingValue<bool>("show-rings"));
-        ringT->setID("show-rings");
-        m_root->addChild(ringT);
+        m_recordToggle = CCMenuItemToggler::create(off, on, this, menu_selector(FrameWindowsPopup::onRecordToggle));
+        m_recordToggle->setPosition({-161.5f, 78.f});
+        m_recordToggle->setScale(0.775f);
+        m_recordToggle->toggle(MacroRecorder::recording());
+        m_root->addChild(m_recordToggle);
 
         auto* on2 = CCSprite::createWithSpriteFrameName("GJ_checkOn_001.png");
         auto* off2 = CCSprite::createWithSpriteFrameName("GJ_checkOff_001.png");
-        auto* cntT = CCMenuItemToggler::create(off2, on2, this, menu_selector(FrameWindowsPopup::onToggle));
-        cntT->setPosition({-74.5f, 78.f});
-        cntT->setScale(0.775f);
-        cntT->toggle(Mod::get()->getSettingValue<bool>("show-counters"));
-        cntT->setID("show-counters");
-        m_root->addChild(cntT);
+        m_playToggle = CCMenuItemToggler::create(off2, on2, this, menu_selector(FrameWindowsPopup::onPlayToggle));
+        m_playToggle->setPosition({-74.5f, 78.f});
+        m_playToggle->setScale(0.775f);
+        m_playToggle->toggle(MacroPlayback::playing());
+        m_root->addChild(m_playToggle);
 
-        label(m_root, "Rings", "bigFont.fnt", 0.325f, {-161.5f, 60.f});
-        label(m_root, "Counters", "bigFont.fnt", 0.325f, {-74.5f, 60.f});
+        label(m_root, "Record", "bigFont.fnt", 0.325f, {-161.5f, 60.f});
+        label(m_root, "Play", "bigFont.fnt", 0.325f, {-74.f, 60.f});
+
+        auto* saveSpr = ButtonSprite::create("Save");
+        saveSpr->setScale(0.54f);
+        auto* saveBtn = CCMenuItemSpriteExtra::create(saveSpr, this, menu_selector(FrameWindowsPopup::onSavePanel));
+        saveBtn->setPosition({-176.f, 34.f});
+        m_root->addChild(saveBtn);
 
         auto* loadSpr = ButtonSprite::create("Load");
         loadSpr->setScale(0.54f);
-        auto* loadBtn = CCMenuItemSpriteExtra::create(
-            loadSpr, this, menu_selector(FrameWindowsPopup::onLoadMacro));
-        loadBtn->setPosition({-176.f, 34.f});
+        auto* loadBtn = CCMenuItemSpriteExtra::create(loadSpr, this, menu_selector(FrameWindowsPopup::onLoadMacro));
+        loadBtn->setPosition({-115.f, 34.f});
         m_root->addChild(loadBtn);
 
-        auto* playSpr = ButtonSprite::create("Play");
-        playSpr->setScale(0.54f);
-        auto* playBtn = CCMenuItemSpriteExtra::create(
-            playSpr, this, menu_selector(FrameWindowsPopup::onPlayMacro));
-        playBtn->setPosition({-115.f, 34.f});
-        m_root->addChild(playBtn);
+        auto* editSpr = ButtonSprite::create("Edit");
+        editSpr->setScale(0.54f);
+        auto* editBtn = CCMenuItemSpriteExtra::create(editSpr, this, menu_selector(FrameWindowsPopup::onEditPanel));
+        editBtn->setPosition({-56.f, 34.f});
+        m_root->addChild(editBtn);
+        updateMacroActionsLabel();
 
-        auto* stopSpr = ButtonSprite::create("Stop");
-        stopSpr->setScale(0.54f);
-        auto* stopBtn = CCMenuItemSpriteExtra::create(
-            stopSpr, this, menu_selector(FrameWindowsPopup::onStopMacro));
-        stopBtn->setPosition({-54.f, 34.f});
-        m_root->addChild(stopBtn);
+        // ================= LEFT BOTTOM: Render/Preview (xDBot exact layout) =================
+        label(m_root, "Render", "goldFont.fnt", 0.6f, {-116.5f, -9.f});
+        label(m_root, "X", "chatFont.fnt", 0.7f, {-114.5f, -31.f});
+        label(m_root, "M", "chatFont.fnt", 0.7f, {-164.f, -59.f});
+        label(m_root, "FPS", "chatFont.fnt", 0.49f, {-108.5f, -59.f});
 
-        auto macroText = MacroPlayback::hasMacro()
-            ? fmt::format("Macro: {} ({} inputs)", MacroPlayback::macroName(), MacroPlayback::macroCount())
-            : std::string("Macro: none loaded");
-        label(m_root, macroText.c_str(), "chatFont.fnt", 0.34f, {-198.f, 14.f}, {0.f, 0.5f}, 140);
-
-        // ================= LEFT BOTTOM: Optimization =================
-        label(m_root, "Optimization", "goldFont.fnt", 0.56f, {-116.5f, -9.f});
-        struct OptRow { const char* name; const char* key; };
-        static const OptRow opts[4] = {
-            {"Layout Mode:", "layout-mode"},
-            {"Optimize Measuring:", "optimize-measuring"},
-            {"Hide Trails:", "hide-trails"},
-            {"No Camera Shake:", "disable-camera-shake"},
+        auto addBg = [&](CCPoint pos, CCPoint size) {
+            auto* bg = CCScale9Sprite::create("square02b_001.png", {0, 0, 80, 80});
+            bg->setScale(0.375f);
+            bg->setColor({0, 0, 0});
+            bg->setOpacity(75);
+            bg->setPosition(pos);
+            bg->setAnchorPoint({0, 1});
+            bg->setContentSize(size);
+            bg->setZOrder(29);
+            m_root->addChild(bg, 29);
         };
-        static const float oy[4] = {-41.f, -62.f, -83.f, -104.f};
-        for (int i = 0; i < 4; ++i) {
-            label(m_root, opts[i].name, "bigFont.fnt", 0.265f, {-198.f, oy[i]}, {0.f, 0.5f}, 190);
-            auto* o = CCSprite::createWithSpriteFrameName("GJ_checkOn_001.png");
-            auto* f = CCSprite::createWithSpriteFrameName("GJ_checkOff_001.png");
-            auto* t = CCMenuItemToggler::create(f, o, this, menu_selector(FrameWindowsPopup::onToggle));
-            t->setPosition({-48.f, oy[i]});
-            t->setScale(0.47f);
-            t->toggle(Mod::get()->getSettingValue<bool>(opts[i].key));
-            t->setID(opts[i].key);
-            m_root->addChild(t);
+        addBg({-188.f, -21.f}, {162.f, 55.f});
+        addBg({-103.5f, -21.f}, {162.f, 55.f});
+        addBg({-201.5f, -49.f}, {82.f, 55.f});
+        addBg({-148.5f, -49.f}, {82.f, 55.f});
+        addBg({-92.f, -49.f}, {167.f, 55.f});
+
+        auto addInput = [&](char const* placeholder, CCPoint pos, CCPoint contentSize, float scale,
+                           std::string const& value, char const* allowed) -> CCTextInputNode* {
+            auto* input = CCTextInputNode::create(150, 30, placeholder, "chatFont.fnt");
+            if (!input) return nullptr;
+            input->m_textField->setAnchorPoint({0.5f, 0.5f});
+            input->ignoreAnchorPointForPosition(true);
+            input->m_placeholderLabel->setAnchorPoint({0.5f, 0.5f});
+            input->m_placeholderLabel->setScale(0.6f);
+            input->setMaxLabelScale(0.7f);
+            input->setMouseEnabled(true);
+            input->setTouchEnabled(true);
+            input->setContentSize(contentSize);
+            input->setAllowedChars(allowed);
+            input->setString(value.c_str());
+            input->setDelegate(this);
+            input->setPosition(pos);
+            if (scale != 1.f) input->setScale(scale);
+            m_root->addChild(input);
+            return input;
+        };
+        auto safeStr = [](char const* key, std::string fallback) {
+            try { return Mod::get()->getSettingValue<std::string>(key); } catch (...) { return fallback; }
+        };
+        auto safeInt = [](char const* key, int fallback) {
+            try { return static_cast<int>(Mod::get()->getSettingValue<int64_t>(key)); } catch (...) { return fallback; }
+        };
+        m_widthInput = addInput("Width", {-157.f, -31.f}, {60.f, 20.f}, 1.f,
+            safeStr("maximum-window-frames", "12"), "0123456789");
+        m_heightInput = addInput("Height", {-72.5f, -31.f}, {60.f, 20.f}, 1.f,
+            std::to_string(safeInt("cbf-steps", 100)), "0123456789");
+        m_bitrateInput = addInput("br", {-185.5f, -59.f}, {32.f, 20.f}, 1.f,
+            safeStr("decimal-places", "3"), "0123456789");
+        m_fpsInput = addInput("FPS", {-133.f, -59.f}, {32.f, 20.f}, 1.f,
+            std::to_string(safeInt("lock-delta-tps", 240)), "0123456789");
+        m_codecInput = addInput("Codec", {-70.5f, -62.f}, {79.f, 20.f}, 0.75f,
+            safeStr("counter-preset", "NaN GD"), "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 _-");
+
+        auto* folderSpr = CCSprite::createWithSpriteFrameName("GJ_plainBtn_001.png");
+        folderSpr->setScale(0.67f);
+        if (auto* folderIcon = CCSprite::createWithSpriteFrameName("folderIcon_001.png")) {
+            folderIcon->setPosition(folderSpr->getContentSize() / 2);
+            folderIcon->setScale(0.7f);
+            folderSpr->addChild(folderIcon);
         }
+        auto* folderBtn = CCMenuItemSpriteExtra::create(folderSpr, this, menu_selector(FrameWindowsPopup::onOpenResultsPanel));
+        folderBtn->setPosition({-177.5f, -97.f});
+        m_root->addChild(folderBtn);
+
+        auto* gearSpr = CCSprite::createWithSpriteFrameName("GJ_optionsBtn_001.png");
+        gearSpr->setScale(0.65f);
+        auto* gearBtn = CCMenuItemSpriteExtra::create(gearSpr, this, menu_selector(FrameWindowsPopup::onOpenShowcasePanel));
+        gearBtn->setPosition({-129.5f, -97.f});
+        m_root->addChild(gearBtn);
+
+        auto* startSpr = ButtonSprite::create("Start");
+        startSpr->setScale(0.74f);
+        auto* stopSpr = ButtonSprite::create("Stop");
+        stopSpr->setScale(0.74f);
+        m_previewToggle = CCMenuItemToggler::create(startSpr, stopSpr, this, menu_selector(FrameWindowsPopup::onPreviewToggle));
+        m_previewToggle->toggle(frame_windows::Controller::get().previewMode());
+        m_previewToggle->setPosition({-65.5f, -100.f});
+        m_root->addChild(m_previewToggle);
+
+        auto* infoSpr = CCSprite::createWithSpriteFrameName("GJ_infoIcon_001.png");
+        infoSpr->setScale(0.65f);
+        auto* infoBtn = CCMenuItemSpriteExtra::create(infoSpr, this, menu_selector(FrameWindowsPopup::onInfoButton));
+        infoBtn->setPosition({-36.f, 107.f});
+        m_root->addChild(infoBtn);
 
         // ================= RIGHT: Settings =================
         label(m_root, "Settings", "goldFont.fnt", 0.7f, {103.f, 111.f});
@@ -1314,9 +1500,12 @@ protected:
         dotsMenu->setPosition({0.f, 0.f});
         dotsMenu->setID("page-dots");
         m_root->addChild(dotsMenu);
+        float spacing = kPageCount > 8 ? 8.f : 10.f;
+        float dotWidth = (kPageCount - 1) * spacing;
+        float dotCenter = 103.f - dotWidth / 2.f;
         for (int i = 0; i < kPageCount; ++i) {
             auto* dot = CCSprite::create("smallDot.png");
-            dot->setPosition({63.f + i * 10.f, 96.5f});
+            dot->setPosition({dotCenter + i * spacing, 96.5f});
             dot->setScale(i == 0 ? 0.4f : 0.3f);
             dot->setOpacity(i == 0 ? 255 : 70);
             dotsMenu->addChild(dot);
@@ -1334,21 +1523,26 @@ protected:
         auto* next = CCMenuItemSpriteExtra::create(
             nextSpr, this, menu_selector(FrameWindowsPopup::onNext));
         next->setPosition({209.f, 4.3f});
+        next->setContentSize({26.f, 32.4f});
+        if (auto* ch = next->getChildren(); ch && ch->count() > 0) {
+            if (auto* n = static_cast<CCNode*>(ch->objectAtIndex(0))) n->setPositionX(13.f);
+        }
         m_root->addChild(next);
 
-        auto* resetSpr = ButtonSprite::create("Recount");
-        resetSpr->setScale(0.54f);
-        auto* resetBtn = CCMenuItemSpriteExtra::create(
-            resetSpr, this, menu_selector(FrameWindowsPopup::onRecount));
-        resetBtn->setPosition({40.f, -100.f});
-        m_root->addChild(resetBtn);
-
-        auto* closeSpr = ButtonSprite::create("Close");
-        closeSpr->setScale(0.54f);
-        auto* closeBtn = CCMenuItemSpriteExtra::create(
-            closeSpr, this, menu_selector(FrameWindowsPopup::onClosePopup));
-        closeBtn->setPosition({148.f, -100.f});
-        m_root->addChild(closeBtn);
+        // xDBot version label + close button offset
+        if (auto* versionLabel = CCLabelBMFont::create(
+            fmt::format("Window Counter {}", Mod::get()->getVersion().toVString()).c_str(), "chatFont.fnt")) {
+            versionLabel->setOpacity(63);
+            versionLabel->setPosition({-217.f, -125.f});
+            versionLabel->setAnchorPoint({0.f, 0.5f});
+            versionLabel->setScale(0.4f);
+            versionLabel->setSkewX(4.f);
+            m_root->addChild(versionLabel);
+        }
+        if (m_closeBtn) {
+            m_closeBtn->setPosition(m_closeBtn->getPosition() + ccp(-6.75f, 6.75f));
+            if (m_closeBtn->getNormalImage()) m_closeBtn->getNormalImage()->setScale(0.575f);
+        }
 
         buildPage();
         updatePage();
@@ -1369,7 +1563,6 @@ protected:
     void onToggleSounds(CCObject*) {
         bool v = !Mod::get()->getSettingValue<bool>("ding-sounds");
         Mod::get()->setSettingValue<bool>("ding-sounds", v);
-        syncToggles();
     }
     void onMoreSettings(CCObject*) {
         auto* pl = PlayLayer::get();

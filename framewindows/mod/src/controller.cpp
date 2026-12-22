@@ -506,6 +506,7 @@ void Controller::afterJump(
         job.pressPos = player->getPosition();
 
         job.keepHold = true;
+        job.releaseFixed = !(player->m_isShip || player->m_isDart || player->m_isRobot);
         job.ignoreHit = player->m_isShip || player->m_isDart;
         applyJump(job);
 

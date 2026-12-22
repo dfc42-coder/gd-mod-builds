@@ -8,9 +8,9 @@
 	},
 	"id": "window.counter",
 	"name": "Window Counter",
-	"version": "v3.12.0",
+	"version": "v3.13.0",
 	"developer": "Lasokar",
-	"description": "Real-engine frame window counter defaulting to NaN GD style (rows 9-12 -> 1 with NaN/Jade colors, press-count HUD, playback preview render of counted windows without video recording), plus Jade continuous preset, broad macro imports incl .wav/.scbf1, recorder/auto path, CBF fractional windows, edge validation + alignment scan/suggestions, NaNDL L* HUD, custom rows/sounds/shapes, overflow/hide-zero/total/last-window, share package, 5s intro card, timeline, sessions, NaNDL/FWC/SCBF export, manual editor + xDBot 3-panel UI.",
+	"description": "Real-engine frame window counter with xDBot-style UI, auto-play of newest macro, NaN GD default rows/colors, skip-useless clicks, playback preview of counted windows (no video), Jade preset, broad macro imports incl .wav/.scbf1, recorder/auto path, CBF fractional windows, edge validation/alignment, NaNDL L* HUD, custom rows/sounds/shapes, share package, intro card, timeline, sessions, NaNDL/FWC/SCBF export, manual editor.",
 	"tags": [
 		"gameplay",
 		"utility",
@@ -285,6 +285,12 @@
 			"type": "string",
 			"one-of": ["Jade", "NaN GD"],
 			"default": "NaN GD"
+		},
+		"skip-useless-clicks": {
+			"name": "Skip Useless / Ghost Clicks",
+			"description": "Do not show or count inputs whose removal still survives the same horizon (useless ghost clicks).",
+			"type": "bool",
+			"default": true
 		}
 	}
 }
