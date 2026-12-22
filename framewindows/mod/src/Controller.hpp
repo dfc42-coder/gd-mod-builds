@@ -30,6 +30,7 @@ public:
     void updateIntroCard(PlayLayer* layer);
     void clearIntroCard();
     bool exportBreakdown(bool notify = true);
+    bool exportSharePackage(bool notify = true);
     bool soundsOn() const;
 
     bool batching() const;

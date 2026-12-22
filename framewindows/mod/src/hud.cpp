@@ -222,6 +222,18 @@ void Controller::buildHUD() {
     m_counters.reserve(buckets.size());
     const float rowH = (buckets.size() > 10) ? 13.5f : 15.5f;
     const float textScale = (buckets.size() > 10) ? 0.46f : 0.52f;
+    std::string hudStyle = "Jade";
+    try { hudStyle = Mod::get()->getSettingValue<std::string>("hud-style"); } catch (...) {}
+    if (hudStyle == "Dark Panel") {
+        if (auto* bg = CCScale9Sprite::create("square02b_001.png")) {
+            bg->setContentSize({146.f, rowH * static_cast<float>(buckets.size()) + 14.f + (lastRow ? 14.f : 0.f)});
+            bg->setAnchorPoint({0.f, 1.f});
+            bg->setPosition({-7.f, 11.f});
+            bg->setColor({0, 0, 0});
+            bg->setOpacity(155);
+            root->addChild(bg, 0);
+        }
+    }
     for (std::size_t i = 0; i < buckets.size(); ++i) {
         auto const& bucket = buckets[i];
         const bool isTotal = bucket.minFrames < 0;
@@ -376,8 +388,26 @@ cocos2d::CCNode* Controller::newRing(double windowFrames) {
         1.f
     };
 
-    ring->drawCircle({0.f, 0.f}, 9.0f, clear, 5.0f, black, 96);
-    ring->drawCircle({0.f, 0.f}, 9.0f, clear, 3.0f, colored, 96);
+    const int shape = wc_rows::shapeFor(windowFrames);
+    if (shape == 0) {
+        ring->drawCircle({0.f, 0.f}, 9.0f, clear, 5.0f, black, 96);
+        ring->drawCircle({0.f, 0.f}, 9.0f, clear, 3.0f, colored, 96);
+    } else {
+        std::vector<cocos2d::CCPoint> pts;
+        if (shape == 1) {
+            pts = {{0.f, 9.f}, {9.f, 0.f}, {0.f, -9.f}, {-9.f, 0.f}};
+        } else if (shape == 2) {
+            pts = {{-8.f, 8.f}, {8.f, 8.f}, {8.f, -8.f}, {-8.f, -8.f}};
+        } else {
+            pts = {{0.f, 9.f}, {8.5f, -7.f}, {-8.5f, -7.f}};
+        }
+        for (std::size_t i = 0; i < pts.size(); ++i) {
+            auto a = pts[i];
+            auto b = pts[(i + 1) % pts.size()];
+            ring->drawSegment(a, b, 5.0f, black);
+            ring->drawSegment(a, b, 3.0f, colored);
+        }
+    }
     marker->addChild(ring);
 
     std::string text = formatWindowFrames(windowFrames);

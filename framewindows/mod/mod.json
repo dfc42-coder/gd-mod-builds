@@ -8,9 +8,9 @@
 	},
 	"id": "window.counter",
 	"name": "Window Counter",
-	"version": "v3.9.0",
+	"version": "v3.10.0",
 	"developer": "Lasokar",
-	"description": "Real-engine frame window counter: broad macro imports incl .wav clicks + .scbf1, recorder/auto path, CBF fractional windows, edge validation + alignment scan modes, NaNDL L* HUD (8 models), custom rows/sounds, overflow/hide-zero/total/last-window counter, 5s intro card, timeline, session search/merge, NaNDL/FWC/SCBF export, manual editor, Jade overlay + xDBot 3-panel UI.",
+	"description": "Real-engine frame window counter: broad macro imports incl .wav clicks + .scbf1, recorder/auto path, CBF fractional windows, edge validation + alignment scan/suggestions, NaNDL L* HUD (8 models), custom rows/sounds/shapes, Jade or dark-panel counter with overflow/hide-zero/total/last-window/releases, share package export, 5s intro card, timeline, session search/merge, NaNDL/FWC/SCBF export, manual editor + xDBot 3-panel UI.",
 	"tags": [
 		"gameplay",
 		"utility",
@@ -265,6 +265,19 @@
 			"type": "string",
 			"one-of": ["This Run", "Typical", "Worst"],
 			"default": "This Run"
+		},
+		"hud-style": {
+			"name": "Counter HUD Style",
+			"description": "Jade-style plain colored rows or modern dark panel behind the counter rows.",
+			"type": "string",
+			"one-of": ["Jade", "Dark Panel"],
+			"default": "Jade"
+		},
+		"count-releases": {
+			"name": "Count Release Windows in HUD",
+			"description": "Include release windows in HUD counts/markers in addition to press windows (exports/precision always include releases).",
+			"type": "bool",
+			"default": true
 		}
 	}
 }

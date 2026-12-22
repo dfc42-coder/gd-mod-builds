@@ -18,6 +18,7 @@ namespace MacroPlayback {
     bool loadLatest(std::string* error = nullptr);
     bool hasMacro();
     std::string macroName();
+    std::filesystem::path macroPath();
     std::size_t macroCount();
     bool playing();
     void start();

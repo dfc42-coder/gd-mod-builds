@@ -1,14 +1,18 @@
-# 3.9.0
-- Flovia-researched counter/HUD features: optional overflow N+ row, hide zero rows, total row, last-window row (frames/ms/Hz), PLAY tag, marker decimal places 1-5, alignment count modes (This Run/Typical/Worst), row pop animation.
-- Intro card now lasts 5s (delta-time based) with summary/precision/CBF polling.
-- Buffered orb inputs get automatic comments; alignment scan modes affect HUD/marker display.
-- Macro formats: .wav click-track parser (RIFF PCM 8/16/24/32-bit), .slc2/.slc3 attempt, expanded extensions (.brrr/.mhr/.re*.replay/.macro/.zbf/.xbot/.rsh/.kd/.ddhor), smarter plain-text parser (frame button down player2), more JSON root keys.
-- Saved Counts search filter (case-insensitive) with TextInput + Find; sessions page keeps compare/merge/export/import.
-- New Counter Look page (page 11/12) for HUD/alignment/decimal options.
+# 3.10.0
+- Share-my-windows style package: exports/share_<timestamp>/ with summary.txt, results.json, nandl.json, breakdown.txt and copied loaded macro; button on Results page.
+- Alignment-independent suggestion: alignment scan stores suggestedWindow/alignIndependent, shown in editor (S:x) and breakdown ("suggest: x").
+- Per-band marker shapes (Ring/Diamond/Square/Triangle) persisted in custom row presets with Shape cycle button.
+- Counter HUD style toggle: Jade plain overlay or modern Dark Panel background.
+- Count Release Windows in HUD toggle (exports/precision always include releases).
+- Buffered orb comments, overflow/hide-zero/total/last-window/PLAY tag/decimals/alignment modes from v3.9.0 retained.
 - Showcase render remains deferred; no video/MP4 renderer added.
 
+# 3.9.0
+- Flovia-researched counter/HUD features: overflow N+, hide zero rows, total row, last-window row (frames/ms/Hz), PLAY tag, marker decimals 1-5, alignment modes, row pop animation.
+- 5s intro card, buffered orb comments, .wav click-track parser, broadened macro extensions/plain-text/JSON keys, Saved Counts search, Counter Look page.
+
 # 3.8.0
-- Alignment scan (opt-in) + Showcase intro card/breakdown/Hz + best-effort .scbf1.
+- Alignment scan + Showcase intro card/breakdown/Hz + best-effort .scbf1.
 
 # 3.7.0
 - NaNDL L* precision HUD, custom rows/sounds, recorder, Normalize, auto path, sessions, FWC/NaNDL I/O, timeline.

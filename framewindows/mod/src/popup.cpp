@@ -426,7 +426,7 @@ protected:
         if (id == "show-ms" || id == "show-hz") frame_windows::Controller::get().buildHUD();
         if (id == "show-intro-card" && !value) frame_windows::Controller::get().clearIntroCard();
         if (id == "overflow-row" || id == "hide-zero-rows" || id == "total-row" ||
-            id == "show-last-window" || id == "play-tag") {
+            id == "show-last-window" || id == "play-tag" || id == "count-releases") {
             frame_windows::Controller::get().buildHUD();
         }
         syncToggles();
@@ -791,6 +791,17 @@ protected:
         frame_windows::Controller::get().buildHUD();
         updatePage();
     }
+    void onRowShape(CCObject*) {
+        clampRowIndex();
+        wc_rows::load();
+        auto& presets = wc_rows::presets();
+        if (m_rowIndex < 0 || static_cast<std::size_t>(m_rowIndex) >= presets.size()) return;
+        auto& p = presets[static_cast<std::size_t>(m_rowIndex)];
+        p.shape = (p.shape + 1) % 4;
+        wc_rows::save();
+        frame_windows::Controller::get().buildHUD();
+        updatePage();
+    }
     void onRowReset(CCObject*) {
         wc_rows::resetDefaults();
         m_rowIndex = 0;
@@ -836,14 +847,16 @@ protected:
         m_root->addChild(showT);
         m_pageNodes.push_back(showT);
 
-        pageButton("Edit...", {45.f, -11.5f}, menu_selector(FrameWindowsPopup::onRowEdit), 0.36f);
-        pageButton("Color", {110.f, -11.5f}, menu_selector(FrameWindowsPopup::onRowColor), 0.36f);
-        pageButton("Reset", {175.f, -11.5f}, menu_selector(FrameWindowsPopup::onRowReset), 0.36f);
+        pageButton("Edit...", {28.f, -11.5f}, menu_selector(FrameWindowsPopup::onRowEdit), 0.32f);
+        pageButton("Color", {82.f, -11.5f}, menu_selector(FrameWindowsPopup::onRowColor), 0.32f);
+        pageButton("Shape", {136.f, -11.5f}, menu_selector(FrameWindowsPopup::onRowShape), 0.32f);
+        pageButton("Reset", {190.f, -11.5f}, menu_selector(FrameWindowsPopup::onRowReset), 0.32f);
         std::string audio = presets.empty() ? "-" : presets[static_cast<std::size_t>(m_rowIndex)].audioPath;
         if (audio.empty()) audio = "(built-in ding)";
         else if (audio.size() > 38) audio = "..." + audio.substr(audio.size() - 35);
         pageLabelRow(("Audio: " + audio).c_str(), {19.f, -40.5f}, 0.26f);
-        pageLabelRow("Custom rows replace Jade bands when ON", {19.f, -69.5f}, 0.26f);
+        std::string shapeName = presets.empty() ? "Ring" : wc_rows::shapeName(presets[static_cast<std::size_t>(m_rowIndex)].shape);
+        pageLabelRow(("Marker shape: " + shapeName + " | Custom rows replace Jade bands").c_str(), {19.f, -69.5f}, 0.24f);
     }
 
     void buildPrecisionPage() {
@@ -929,6 +942,9 @@ protected:
     void onExportBreakdown(CCObject*) {
         frame_windows::Controller::get().exportBreakdown();
     }
+    void onExportShare(CCObject*) {
+        frame_windows::Controller::get().exportSharePackage();
+    }
     void onExportScbf(CCObject*) {
         frame_windows::Controller::get().exportScbf();
     }
@@ -947,6 +963,14 @@ protected:
         int idx = 0;
         for (int i = 0; i < 5; ++i) if (cur == opts[i]) { idx = i; break; }
         Mod::get()->setSettingValue<std::string>("decimal-places", opts[(idx + 1) % 5]);
+        frame_windows::Controller::get().buildHUD();
+        updatePage();
+    }
+    void onCycleHudStyle(CCObject*) {
+        static const char* opts[] = {"Jade", "Dark Panel"};
+        auto cur = Mod::get()->getSettingValue<std::string>("hud-style");
+        int idx = cur == opts[1] ? 1 : 0;
+        Mod::get()->setSettingValue<std::string>("hud-style", opts[(idx + 1) % 2]);
         frame_windows::Controller::get().buildHUD();
         updatePage();
     }
@@ -980,11 +1004,14 @@ protected:
         pageLabelRow("Alignment Mode:", {132.f, 18.5f}, 0.3f);
         pageButton(Mod::get()->getSettingValue<std::string>("alignment-mode").c_str(), {228.f, 18.5f},
             menu_selector(FrameWindowsPopup::onCycleAlignmentMode), 0.34f);
-        pageLabelRow("Marker Decimals:", {10.f, -11.5f}, 0.3f);
-        pageButton(Mod::get()->getSettingValue<std::string>("decimal-places").c_str(), {175.f, -11.5f},
-            menu_selector(FrameWindowsPopup::onCycleDecimals), 0.36f);
-        pageLabelRow("Overflow counts wider than highest band as N+", {10.f, -40.5f}, 0.24f);
-        pageLabelRow("Hide Zero hides rows until first count", {10.f, -69.5f}, 0.24f);
+        pageLabelRow("Decimals:", {10.f, -11.5f}, 0.3f);
+        pageButton(Mod::get()->getSettingValue<std::string>("decimal-places").c_str(), {92.f, -11.5f},
+            menu_selector(FrameWindowsPopup::onCycleDecimals), 0.34f);
+        pageToggleAt("count-releases", "Releases:", {132.f, -11.5f}, {228.f, -11.5f});
+        pageLabelRow("HUD Style:", {10.f, -40.5f}, 0.3f);
+        pageButton(Mod::get()->getSettingValue<std::string>("hud-style").c_str(), {175.f, -40.5f},
+            menu_selector(FrameWindowsPopup::onCycleHudStyle), 0.36f);
+        pageLabelRow("Overflow counts wider than highest band as N+", {10.f, -69.5f}, 0.24f);
     }
 
     void buildShowcasePage() {
@@ -1016,8 +1043,8 @@ protected:
         auto stats2 = fmt::format("Gaps: {}  Clear: {}  Acc: {}",
             c.gapDetections(), c.clearanceChecks(), c.accuracyMode());
         pageLabelRow(stats2.c_str(), {19.f, -40.5f}, 0.27f);
-        pageButton("Notes...", {60.f, -69.5f}, menu_selector(FrameWindowsPopup::onGlobalNotes), 0.4f);
-        pageButton("Save All", {140.f, -69.5f}, menu_selector(FrameWindowsPopup::onSaveResults), 0.4f);
+        pageButton("Notes...", {50.f, -69.5f}, menu_selector(FrameWindowsPopup::onGlobalNotes), 0.36f);
+        pageButton("Share Pkg", {145.f, -69.5f}, menu_selector(FrameWindowsPopup::onExportShare), 0.36f);
     }
 
     void buildEditorPage() {
@@ -1033,6 +1060,9 @@ protected:
             std::string align;
             if (r.alignVariants > 0) {
                 align = fmt::format(" A:{:.1f}-{:.1f}{}", r.alignMin, r.alignMax, r.alignCut ? "~" : "+");
+            }
+            if (r.alignIndependent && r.suggestedWindow > 0) {
+                align += fmt::format(" S:{:.1f}", r.suggestedWindow);
             }
             summary = fmt::format("#{}/{} F{} P:{:.2f} R:{:.2f}{}{}{} {}",
                 m_editIndex + 1, results.size(), r.frame, r.pressWindow, r.releaseWindow,

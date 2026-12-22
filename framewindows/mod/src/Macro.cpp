@@ -32,6 +32,7 @@ struct PlaybackState {
     bool playing = false;
     std::string name;
     std::string format;
+    std::filesystem::path path;
     std::vector<MacroInput> inputs;
     std::size_t index = 0;
     int lastFrame = -1;
@@ -777,6 +778,7 @@ bool loadFile(std::filesystem::path const& path, std::string* error) {
         g_state.inputs = std::move(inputs);
         g_state.name = path.filename().string();
         g_state.format = format;
+        g_state.path = path;
         g_state.loaded = true;
         g_state.playing = false;
         g_state.index = 0;
@@ -813,6 +815,7 @@ bool loadLatest(std::string* error) {
 
 bool hasMacro() { return g_state.loaded; }
 std::string macroName() { return g_state.name; }
+std::filesystem::path macroPath() { return g_state.path; }
 std::size_t macroCount() { return g_state.inputs.size(); }
 bool playing() { return g_state.playing; }
 

@@ -1148,7 +1148,9 @@ bool Controller::scanClick(PlayLayer* layer, ClickJob& job) {
         if (alignMode == "Typical") displayPress = (alignMin + alignMax) * 0.5;
         else if (alignMode == "Worst") displayPress = alignMin;
     }
-    addRing(layer, job, displayPress, releaseWindow, showPress, showRelease);
+    bool countReleases = true;
+    try { countReleases = Mod::get()->getSettingValue<bool>("count-releases"); } catch (...) {}
+    addRing(layer, job, displayPress, releaseWindow, showPress, showRelease && countReleases);
     m_checks += pressChecks + releaseChecks;
     WindowResult wr;
     wr.frame = pressFrameOf(job);
@@ -1169,6 +1171,10 @@ bool Controller::scanClick(PlayLayer* layer, ClickJob& job) {
     wr.alignMax = alignMax;
     wr.alignVariants = alignVariants;
     wr.alignCut = alignCut;
+    if (alignVariants > 0) {
+        wr.suggestedWindow = alignMax;
+        wr.alignIndependent = alignCut || (alignMax > pressWindow + 1e-6);
+    }
     if (job.wasBuffered) wr.comment = job.fromRing ? "buffered orb" : "buffered";
     m_results.push_back(wr);
     saveResults();

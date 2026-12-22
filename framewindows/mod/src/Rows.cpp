@@ -75,6 +75,7 @@ void loadLocked() {
                 return static_cast<GLubyte>(std::clamp(v, 0, 255));
             };
             p.color = { byteOf("r"), byteOf("g"), byteOf("b") };
+            p.shape = item.contains("shape") ? static_cast<int>(item["shape"].asInt().unwrapOr(0)) : 0;
             p.audioPath = item.contains("audio") ? item["audio"].asString().unwrapOr("") : "";
             p.showInHud = item.contains("show") ? item["show"].asBool().unwrapOr(true) : true;
             loaded.push_back(p);
@@ -102,6 +103,7 @@ void save() {
             {"r", static_cast<int>(p.color.r)},
             {"g", static_cast<int>(p.color.g)},
             {"b", static_cast<int>(p.color.b)},
+            {"shape", p.shape},
             {"audio", p.audioPath},
             {"show", p.showInHud},
         }));
@@ -168,6 +170,23 @@ std::string resolveAudioPath(std::string const& path) {
     std::filesystem::path direct(path);
     if (std::filesystem::exists(direct, ec) && !ec) return direct.string();
     return "";
+}
+int shapeFor(double windowFrames) {
+    loadLocked();
+    if (!g_custom) return 0;
+    double w = std::max(0.0, windowFrames);
+    for (auto const& p : g_presets) {
+        if (w >= p.minWindow - 1e-9 && w <= p.maxWindow + 1e-9) return p.shape % 4;
+    }
+    return 0;
+}
+std::string shapeName(int shape) {
+    switch ((shape % 4 + 4) % 4) {
+        case 1: return "Diamond";
+        case 2: return "Square";
+        case 3: return "Triangle";
+        default: return "Ring";
+    }
 }
 std::string audioFor(double windowFrames) {
     loadLocked();

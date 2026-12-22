@@ -14,6 +14,7 @@
 #include <cstddef>
 #include <cctype>
 #include <map>
+#include <ctime>
 
 using namespace geode::prelude;
 using namespace cocos2d;
@@ -58,6 +59,8 @@ matjson::Value resultsObject(Controller const& controller) {
             {"alignMax", r.alignMax},
             {"alignVariants", r.alignVariants},
             {"alignCut", r.alignCut},
+            {"suggestedWindow", r.suggestedWindow},
+            {"alignIndependent", r.alignIndependent},
         }));
     }
     return matjson::makeObject({
@@ -150,6 +153,8 @@ WindowResult parseResult(matjson::Value const& item) {
     if (item.contains("alignMax")) r.alignMax = item["alignMax"].asDouble().unwrapOr(0.0);
     if (item.contains("alignVariants")) r.alignVariants = static_cast<int>(item["alignVariants"].asInt().unwrapOr(0));
     if (item.contains("alignCut")) r.alignCut = item["alignCut"].asBool().unwrapOr(false);
+    if (item.contains("suggestedWindow")) r.suggestedWindow = item["suggestedWindow"].asDouble().unwrapOr(0.0);
+    if (item.contains("alignIndependent")) r.alignIndependent = item["alignIndependent"].asBool().unwrapOr(false);
     return r;
 }
 }
@@ -513,6 +518,50 @@ bool Controller::mergeSession(std::string const& name, bool notify) {
     return true;
 }
 
+bool Controller::exportSharePackage(bool notify) {
+    try {
+        auto base = saveDir() / "exports";
+        std::time_t t = std::time(nullptr);
+        std::tm tm{};
+#if defined(GEODE_IS_WINDOWS)
+        localtime_s(&tm, &t);
+#else
+        localtime_r(&t, &tm);
+#endif
+        std::string stamp = fmt::format("{:04d}{:02d}{:02d}_{:02d}{:02d}{:02d}",
+            tm.tm_year + 1900, tm.tm_mon + 1, tm.tm_mday, tm.tm_hour, tm.tm_min, tm.tm_sec);
+        auto dir = base / ("share_" + stamp);
+        std::error_code ec;
+        std::filesystem::create_directories(dir, ec);
+        bool ok = writeText(dir / "results.json", resultsObject(*this).dump(2));
+        ok = writeText(dir / "nandl.json", nandlObject(*this).dump(2)) && ok;
+        exportBreakdown(false);
+        auto bd = saveDir() / "exports" / "breakdown.txt";
+        if (std::filesystem::exists(bd, ec) && !ec) {
+            std::filesystem::copy_file(bd, dir / "breakdown.txt", std::filesystem::copy_options::overwrite_existing, ec);
+        }
+        auto macroFile = MacroPlayback::macroPath();
+        if (!macroFile.empty() && std::filesystem::exists(macroFile, ec) && !ec) {
+            std::filesystem::copy_file(macroFile, dir / macroFile.filename(),
+                std::filesystem::copy_options::overwrite_existing, ec);
+        }
+        std::string summary = fmt::format(
+            "Window Counter share package\nMacro: {}\n{}\nWindows: {}\nAccuracy: {}\n",
+            MacroPlayback::macroName().empty() ? "none" : MacroPlayback::macroName(),
+            resultsSummary(), m_results.size(), accuracyMode());
+        ok = writeText(dir / "summary.txt", summary) && ok;
+        if (notify) {
+            Notification::create(ok ? fmt::format("Share package saved: exports/{}", dir.filename().string())
+                                    : "Share package export failed",
+                                 ok ? NotificationIcon::Success : NotificationIcon::Error, 2.2f)->show();
+        }
+        return ok;
+    } catch (...) {
+        if (notify) Notification::create("Share package export failed", NotificationIcon::Error, 2.0f)->show();
+        return false;
+    }
+}
+
 bool Controller::exportBreakdown(bool notify) {
     try {
         std::string out;
@@ -544,6 +593,9 @@ bool Controller::exportBreakdown(bool notify) {
             if (r.manual) extra += " manual";
             if (r.alignVariants > 0) {
                 extra += fmt::format(" align:{:.2f}..{:.2f}{}", r.alignMin, r.alignMax, r.alignCut ? "~" : "");
+            }
+            if (r.alignIndependent && r.suggestedWindow > 0) {
+                extra += fmt::format(" suggest:{:.2f}", r.suggestedWindow);
             }
             if (!r.comment.empty()) extra += " [" + r.comment + "]";
             out += fmt::format("#{} F{} press {}f release {}f{} \n", idx++, r.frame, win,

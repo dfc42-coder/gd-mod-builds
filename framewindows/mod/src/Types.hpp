@@ -308,6 +308,8 @@ struct WindowResult {
     double alignMax = 0.0;
     int alignVariants = 0;
     bool alignCut = false;
+    double suggestedWindow = 0.0;
+    bool alignIndependent = false;
 };
 
 struct RingMarker {
