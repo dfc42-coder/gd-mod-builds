@@ -1,9 +1,13 @@
+# 3.16.0
+- Fixed macro playback timing to match xDBot/Pathfinder: run original processCommands first, then MacroPlayback tick with frame = floor(levelTime*240)+1. This fixes macro dying/desync on frame-perfect inputs.
+- Count windows require surviving next macro input frame (alignment-aware), skip useless/ghost clicks, CBF continuous window width fixed (240fps frame perfect = 1.0f/240Hz).
+- xDBot-exact layout/toggles + auto-play macro filter.
+
 # 3.15.0
-- Fixed CBF fractional window math: window = continuous valid interval width (earlier distance + later distance), no extra baseline frame. A 240fps frame-perfect now reads ~1.0 frame / ~240Hz instead of ~2.0 / ~119Hz; 0.5-frame windows read ~480Hz.
-- Alignment-aware survival to next macro input (from v3.14.0), xDBot layout/toggles, auto-play macro source filter, skip useless clicks.
+- CBF fractional window math fixed (no extra baseline frame).
 
 # 3.14.0
-- Probe windows require surviving to the next macro input frame (future loaded macro inputs), accounting for alignment with subsequent clicks.
+- Alignment-aware survival to next macro input.
 
 # 3.13.0
-- xDBot-exact popup layout, fixed toggles, fixed auto macro load, skip useless clicks.
+- xDBot layout, toggle fix, auto macro filter, skip useless clicks.

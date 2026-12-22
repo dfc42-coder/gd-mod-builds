@@ -42,7 +42,9 @@ PlaybackState g_state;
 int physicsFrame(PlayLayer* layer) {
     if (!layer) return 0;
     double t = std::max(0.0, static_cast<double>(layer->m_gameState.m_levelTime));
-    return static_cast<int>(std::floor(t * 240.0 + 1e-7));
+    // Match xdBot/Pathfinder frame numbering: processCommands runs before the
+    // next physics step, so the effective frame is floor(levelTime*240) + 1.
+    return static_cast<int>(std::floor(t * 240.0 + 1e-7)) + 1;
 }
 
 template <typename P>

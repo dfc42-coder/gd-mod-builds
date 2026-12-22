@@ -649,8 +649,8 @@ class $modify(FrameWindowsBaseGameLayer, GJBaseGameLayer) {
     void processCommands(float dt, bool isHalfTick, bool isLastTick) {
         auto& controller = frame_windows::Controller::get();
         controller.preCommands(this);
-        MacroPlayback::tick(this);
         GJBaseGameLayer::processCommands(dt, isHalfTick, isLastTick);
+        MacroPlayback::tick(this);
         controller.postCommands(this, dt);
     }
 };
