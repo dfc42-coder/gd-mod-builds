@@ -746,6 +746,13 @@ bool Controller::completeLevel(PlayLayer* layer) {
         m_baseDeath = kFinishFrame;
         m_baseObject = nullptr;
 
+        if (!m_results.empty()) {
+            saveResults();
+            saveSession("autosave", false);
+            Notification::create(fmt::format("Level complete: autosaved {} windows", m_results.size()),
+                                 NotificationIcon::Success, 2.0f)->show();
+        }
+
         finishLevel(layer);
         return true;
     }

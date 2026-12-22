@@ -1262,7 +1262,7 @@ bool Controller::scanClick(PlayLayer* layer, ClickJob& job) {
     }
     if (job.wasBuffered) wr.comment = job.fromRing ? "buffered orb" : "buffered";
     m_results.push_back(wr);
-    saveResults();
+    // Autosave is deferred until the level is completed successfully.
 
     return true;
 }

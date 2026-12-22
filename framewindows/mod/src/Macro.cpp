@@ -560,6 +560,7 @@ std::vector<std::filesystem::path> findMacroFiles() {
     addModDir("zilko.xdbot");
     addModDir("zilko.xdbot", "macros");
     addModDir("eclipse.eclipse-menu", "replays");
+    addScanDir(out, "/storage/emulated/0/Android/media/com.geode.launcher/game/macros");
     addScanDir(out, "/storage/emulated/0/Download");
     addScanDir(out, "/storage/emulated/0/Documents");
     std::error_code ec;
