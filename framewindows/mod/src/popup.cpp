@@ -301,7 +301,7 @@ public:
 
 // xDBot-style 3-panel menu: left top "Frame Windows", left bottom "Optimization",
 // right "Settings" with GD checkboxes and paged rows.
-class FrameWindowsPopup : public geode::Popup, public TextInputDelegate {
+class FrameWindowsPopup : public geode::Popup {
 protected:
     CCMenu* m_root = nullptr;
     CCLabelBMFont* m_pageLabel = nullptr;
@@ -321,11 +321,11 @@ protected:
     CCMenuItemToggler* m_recordToggle = nullptr;
     CCMenuItemToggler* m_playToggle = nullptr;
     CCMenuItemToggler* m_previewToggle = nullptr;
-    CCTextInputNode* m_widthInput = nullptr;
-    CCTextInputNode* m_heightInput = nullptr;
-    CCTextInputNode* m_bitrateInput = nullptr;
-    CCTextInputNode* m_fpsInput = nullptr;
-    CCTextInputNode* m_codecInput = nullptr;
+    geode::TextInput* m_widthInput = nullptr;
+    geode::TextInput* m_heightInput = nullptr;
+    geode::TextInput* m_bitrateInput = nullptr;
+    geode::TextInput* m_fpsInput = nullptr;
+    geode::TextInput* m_codecInput = nullptr;
     static constexpr int kPageCount = 12;
 
     static CCLabelBMFont* label(CCNode* parent, const char* text, const char* font, float scale, CCPoint pos, CCPoint anchor = {0.5f, 0.5f}, GLubyte opacity = 255) {
@@ -1133,42 +1133,6 @@ protected:
             fmt::format("Window Counter {}\nNaN GD/Jade-style frame window counter.\nLeft toggles: Record/Play macro; Render Start = playback preview (no video).", Mod::get()->getVersion().toVString()).c_str(),
             "OK")->show();
     }
-    void textChanged(CCTextInputNode* node) override {
-        if (!node) return;
-        auto parseClamped = [](std::string const& text, int lo, int hi, int fallback) {
-            try {
-                int v = std::stoi(text);
-                return std::clamp(v, lo, hi);
-            } catch (...) { return fallback; }
-        };
-        if (node == m_widthInput) {
-            int v = parseClamped(node->getString(), 12, 240, 12);
-            static const int presets[] = {12, 17, 30, 60, 120, 240};
-            int best = presets[0];
-            for (int p : presets) {
-                if (std::abs(p - v) < std::abs(best - v)) best = p;
-            }
-            Mod::get()->setSettingValue<std::string>("maximum-window-frames", std::to_string(best));
-            frame_windows::Controller::get().buildHUD();
-        } else if (node == m_heightInput) {
-            int v = parseClamped(node->getString(), 10, 1000, 100);
-            Mod::get()->setSettingValue<int64_t>("cbf-steps", v);
-        } else if (node == m_bitrateInput) {
-            int v = parseClamped(node->getString(), 1, 5, 3);
-            Mod::get()->setSettingValue<std::string>("decimal-places", std::to_string(v));
-            frame_windows::Controller::get().buildHUD();
-        } else if (node == m_fpsInput) {
-            int v = parseClamped(node->getString(), 10, 240, 240);
-            Mod::get()->setSettingValue<int64_t>("lock-delta-tps", v);
-        } else if (node == m_codecInput) {
-            std::string text = node->getString();
-            std::string low = text;
-            std::transform(low.begin(), low.end(), low.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
-            Mod::get()->setSettingValue<std::string>("counter-preset", low.find("jade") != std::string::npos ? "Jade" : "NaN GD");
-            frame_windows::Controller::get().buildHUD();
-        }
-    }
-
     void buildResultsPage() {
         auto& c = frame_windows::Controller::get();
         std::string note = c.notes();
@@ -1414,23 +1378,14 @@ protected:
         addBg({-148.5f, -49.f}, {82.f, 55.f});
         addBg({-92.f, -49.f}, {167.f, 55.f});
 
-        auto addInput = [&](char const* placeholder, CCPoint pos, CCPoint contentSize, float scale,
-                           std::string const& value, char const* allowed) -> CCTextInputNode* {
-            auto* input = CCTextInputNode::create(150, 30, placeholder, "chatFont.fnt");
+        auto addInput = [&](char const* placeholder, CCPoint pos, float width, float scale,
+                            std::string const& value, char const* allowed) -> geode::TextInput* {
+            auto* input = geode::TextInput::create(width, placeholder);
             if (!input) return nullptr;
-            input->m_textField->setAnchorPoint({0.5f, 0.5f});
-            input->ignoreAnchorPointForPosition(true);
-            input->m_placeholderLabel->setAnchorPoint({0.5f, 0.5f});
-            input->m_placeholderLabel->setScale(0.6f);
-            input->setMaxLabelScale(0.7f);
-            input->setMouseEnabled(true);
-            input->setTouchEnabled(true);
-            input->setContentSize(contentSize);
-            input->setAllowedChars(allowed);
-            input->setString(value.c_str());
-            input->setDelegate(this);
             input->setPosition(pos);
-            if (scale != 1.f) input->setScale(scale);
+            input->setScale(scale);
+            input->setFilter(allowed);
+            input->setString(value);
             m_root->addChild(input);
             return input;
         };
@@ -1440,16 +1395,46 @@ protected:
         auto safeInt = [](char const* key, int fallback) {
             try { return static_cast<int>(Mod::get()->getSettingValue<int64_t>(key)); } catch (...) { return fallback; }
         };
-        m_widthInput = addInput("Width", {-157.f, -31.f}, {60.f, 20.f}, 1.f,
+        auto parseClamped = [](std::string const& text, int lo, int hi, int fallback) {
+            try { return std::clamp(std::stoi(text), lo, hi); } catch (...) { return fallback; }
+        };
+        m_widthInput = addInput("Width", {-157.f, -31.f}, 56.f, 0.55f,
             safeStr("maximum-window-frames", "12"), "0123456789");
-        m_heightInput = addInput("Height", {-72.5f, -31.f}, {60.f, 20.f}, 1.f,
+        if (m_widthInput) m_widthInput->setCallback([parseClamped](std::string const& text) {
+            int v = parseClamped(text, 12, 240, 12);
+            static const int presets[] = {12, 17, 30, 60, 120, 240};
+            int best = presets[0];
+            for (int p : presets) if (std::abs(p - v) < std::abs(best - v)) best = p;
+            Mod::get()->setSettingValue<std::string>("maximum-window-frames", std::to_string(best));
+            frame_windows::Controller::get().buildHUD();
+        });
+        m_heightInput = addInput("Height", {-72.5f, -31.f}, 56.f, 0.55f,
             std::to_string(safeInt("cbf-steps", 100)), "0123456789");
-        m_bitrateInput = addInput("br", {-185.5f, -59.f}, {32.f, 20.f}, 1.f,
+        if (m_heightInput) m_heightInput->setCallback([parseClamped](std::string const& text) {
+            int v = parseClamped(text, 10, 1000, 100);
+            Mod::get()->setSettingValue<int64_t>("cbf-steps", v);
+        });
+        m_bitrateInput = addInput("br", {-185.5f, -59.f}, 40.f, 0.55f,
             safeStr("decimal-places", "3"), "0123456789");
-        m_fpsInput = addInput("FPS", {-133.f, -59.f}, {32.f, 20.f}, 1.f,
+        if (m_bitrateInput) m_bitrateInput->setCallback([parseClamped](std::string const& text) {
+            int v = parseClamped(text, 1, 5, 3);
+            Mod::get()->setSettingValue<std::string>("decimal-places", std::to_string(v));
+            frame_windows::Controller::get().buildHUD();
+        });
+        m_fpsInput = addInput("FPS", {-133.f, -59.f}, 40.f, 0.55f,
             std::to_string(safeInt("lock-delta-tps", 240)), "0123456789");
-        m_codecInput = addInput("Codec", {-70.5f, -62.f}, {79.f, 20.f}, 0.75f,
+        if (m_fpsInput) m_fpsInput->setCallback([parseClamped](std::string const& text) {
+            int v = parseClamped(text, 10, 240, 240);
+            Mod::get()->setSettingValue<int64_t>("lock-delta-tps", v);
+        });
+        m_codecInput = addInput("Codec", {-70.5f, -62.f}, 110.f, 0.55f,
             safeStr("counter-preset", "NaN GD"), "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 _-");
+        if (m_codecInput) m_codecInput->setCallback([](std::string const& text) {
+            std::string low = text;
+            std::transform(low.begin(), low.end(), low.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+            Mod::get()->setSettingValue<std::string>("counter-preset", low.find("jade") != std::string::npos ? "Jade" : "NaN GD");
+            frame_windows::Controller::get().buildHUD();
+        });
 
         auto* folderSpr = CCSprite::createWithSpriteFrameName("GJ_plainBtn_001.png");
         folderSpr->setScale(0.67f);
@@ -1541,7 +1526,7 @@ protected:
         }
         if (m_closeBtn) {
             m_closeBtn->setPosition(m_closeBtn->getPosition() + ccp(-6.75f, 6.75f));
-            if (m_closeBtn->getNormalImage()) m_closeBtn->getNormalImage()->setScale(0.575f);
+            m_closeBtn->setScale(0.575f);
         }
 
         buildPage();
