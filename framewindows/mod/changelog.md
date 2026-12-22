@@ -1,10 +1,5 @@
-# 3.19.0
-- Autosave now happens only when the level is completed successfully: writes window_counter_results.json, window_counter_nandl.json, and sessions/autosave.json. Removed per-click autosave so failed/incomplete runs do not overwrite saved counts.
-- Macro autoplay now also scans Android/media/com.geode.launcher/game/macros in addition to Pathfinder/Eclipse/xDBot/imports/Download/Documents.
-- Includes v3.18.0 Gemini review fixes, v3.17.0 crash fix, xDBot layout/toggles, NaN GD default style, CBF window math, alignment-aware next-input survival, skip useless clicks.
-
-# 3.18.0
-- Gemini review fixes.
-
-# 3.17.0
-- Crash fix, macro timing, CBF math, alignment survival, xDBot layout/toggles, auto macro filter.
+# 3.20.0
+- Fixed macro recorder/app toggles: callbacks now flip actual app state (MacroRecorder/MacroPlayback/Preview/settings) and force sprite via queued toggle, so first click always starts/stops recording/playback; Record/Play/Preview close popup and resume pause layer.
+- Recording save now reports errors; saved macro loads back with notification.
+- Autosave only on level completion retained; game/macros folder scanned.
+- Includes v3.19.0 autosave-on-complete, v3.18.0 Gemini fixes, v3.17.0 crash/macro fixes.

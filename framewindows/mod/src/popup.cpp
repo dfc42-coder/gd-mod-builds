@@ -425,8 +425,10 @@ protected:
         if (!t) return;
         auto id = t->getID();
         if (id.empty()) return;
-        bool value = !t->isToggled();
+        bool cur = Mod::get()->getSettingValue<bool>(id);
+        bool value = !cur;
         Mod::get()->setSettingValue<bool>(id, value);
+        geode::queueInMainThread([t, value] { if (t) t->toggle(value); });
         if (id == "show-rings" && !value) frame_windows::Controller::get().clearRings();
         if (id == "show-counters") frame_windows::Controller::get().buildHUD();
         if (id == "layout-mode") {
@@ -601,7 +603,9 @@ protected:
         auto* t = typeinfo_cast<CCMenuItemToggler*>(sender);
         if (!t) return;
         int metric = t->getTag();
-        wc_precision::setShow(metric, !t->isToggled());
+        bool value = !wc_precision::show(metric);
+        wc_precision::setShow(metric, value);
+        geode::queueInMainThread([t, value] { if (t) t->toggle(value); });
         frame_windows::Controller::get().refreshPrecisionHUD();
     }
     void onCalcPrecision(CCObject*) {
@@ -735,17 +739,20 @@ protected:
     void onRowToggle(CCObject* sender) {
         auto* t = typeinfo_cast<CCMenuItemToggler*>(sender);
         if (!t) return;
-        bool value = !t->isToggled();
+        bool value = false;
         if (t->getTag() == 0) {
+            value = !wc_rows::customEnabled();
             wc_rows::setCustomEnabled(value);
         } else {
             wc_rows::load();
             auto& presets = wc_rows::presets();
             if (m_rowIndex >= 0 && static_cast<std::size_t>(m_rowIndex) < presets.size()) {
+                value = !presets[static_cast<std::size_t>(m_rowIndex)].showInHud;
                 presets[static_cast<std::size_t>(m_rowIndex)].showInHud = value;
                 wc_rows::save();
             }
         }
+        geode::queueInMainThread([t, value] { if (t) t->toggle(value); });
         frame_windows::Controller::get().buildHUD();
         updatePage();
     }
@@ -1054,6 +1061,14 @@ protected:
         pageButton("SCBF Imp", {230.f, -69.5f}, menu_selector(FrameWindowsPopup::onImportScbf), 0.28f);
     }
 
+    void closeAndResume() {
+        this->onClose(nullptr);
+        if (auto* scene = CCDirector::sharedDirector()->getRunningScene()) {
+            if (auto* pause = scene->getChildByType<PauseLayer>(0)) {
+                pause->onResume(nullptr);
+            }
+        }
+    }
     void updateMacroActionsLabel() {
         if (!m_macroActionsLabel) return;
         if (MacroRecorder::recording()) {
@@ -1067,20 +1082,22 @@ protected:
     void onRecordToggle(CCObject* sender) {
         auto* t = typeinfo_cast<CCMenuItemToggler*>(sender);
         if (!t) return;
-        bool on = !t->isToggled();
+        bool on = !MacroRecorder::recording();
         if (on) {
             if (m_playToggle) m_playToggle->toggle(false);
             if (MacroPlayback::playing()) MacroPlayback::stop();
             MacroRecorder::start();
+            closeAndResume();
         } else {
             MacroRecorder::stop();
+            geode::queueInMainThread([t, on] { if (t) t->toggle(on); });
+            updateMacroActionsLabel();
         }
-        updateMacroActionsLabel();
     }
     void onPlayToggle(CCObject* sender) {
         auto* t = typeinfo_cast<CCMenuItemToggler*>(sender);
         if (!t) return;
-        bool on = !t->isToggled();
+        bool on = !MacroPlayback::playing();
         if (on) {
             if (m_recordToggle) m_recordToggle->toggle(false);
             if (MacroRecorder::recording()) MacroRecorder::stop();
@@ -1092,29 +1109,29 @@ protected:
                     return;
                 }
             }
+            closeAndResume();
             MacroPlayback::start();
         } else {
             MacroPlayback::stop();
+            geode::queueInMainThread([t] { if (t) t->toggle(false); });
         }
         updateMacroActionsLabel();
     }
     void onPreviewToggle(CCObject* sender) {
         auto* t = typeinfo_cast<CCMenuItemToggler*>(sender);
         if (!t) return;
-        bool on = !t->isToggled();
         auto& c = frame_windows::Controller::get();
+        bool on = !c.previewMode();
         if (on) {
             if (m_recordToggle) m_recordToggle->toggle(false);
             if (m_playToggle) m_playToggle->toggle(false);
             if (MacroRecorder::recording()) MacroRecorder::stop();
             if (MacroPlayback::playing()) MacroPlayback::stop();
-            this->onClose(nullptr);
+            closeAndResume();
             c.startPreview();
-            if (!c.previewMode()) {
-                geode::queueInMainThread([t] { if (t) t->toggle(false); });
-            }
         } else {
             c.stopPreview();
+            geode::queueInMainThread([t] { if (t) t->toggle(false); });
         }
     }
     void onSavePanel(CCObject*) {

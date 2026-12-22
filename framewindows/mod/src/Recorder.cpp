@@ -102,7 +102,13 @@ bool saveDefault(std::string* error) {
         if (MacroPlayback::loadFile(path, &err)) {
             Notification::create(fmt::format("Saved macro: {} ({} inputs)", path, g_inputs.size()),
                                  NotificationIcon::Success, 2.0f)->show();
+        } else {
+            Notification::create(fmt::format("Saved macro file but load failed: {}", err),
+                                 NotificationIcon::Warning, 2.5f)->show();
         }
+    } else {
+        Notification::create("Macro save failed" + (error && !error->empty() ? ": " + *error : std::string()),
+                             NotificationIcon::Error, 2.5f)->show();
     }
     return ok;
 }
