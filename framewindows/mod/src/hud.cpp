@@ -561,7 +561,7 @@ void Controller::updateIntroCard(PlayLayer* layer) {
         if (!root) return;
         root->setPosition({win.width / 2.f, win.height / 2.f + 40.f});
         root->setID("window-counter-intro-card"_spr);
-        if (auto* bg = cocos2d::CCScale9Sprite::create("square02b_001.png")) {
+        if (auto* bg = CCScale9Sprite::create("square02b_001.png")) {
             bg->setContentSize({350.f, 126.f});
             bg->setColor({0, 0, 0});
             bg->setOpacity(165);
