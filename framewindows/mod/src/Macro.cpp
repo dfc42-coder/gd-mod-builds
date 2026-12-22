@@ -87,19 +87,17 @@ void addScanDir(std::vector<std::filesystem::path>& out, std::filesystem::path c
 
 void normalizeInputs(std::vector<MacroInput>& inputs) {
     std::stable_sort(inputs.begin(), inputs.end(), [](MacroInput const& a, MacroInput const& b) {
-        if (a.frame != b.frame) return a.frame < b.frame;
-        if (a.player2 != b.player2) return !a.player2;
-        return a.down && !b.down;
+        return a.frame < b.frame;
     });
     // Ensure every press has a matching release so imported formats that store
     // only click edges remain playable (best-effort, 1-frame tap).
     std::vector<MacroInput> out;
     out.reserve(inputs.size() + 8);
-    bool held[2][3] = {};
+    bool held[2][4] = {};
     for (auto const& in : inputs) {
         if (in.frame < 0) continue;
         int p = in.player2 ? 1 : 0;
-        int b = std::clamp(in.button <= 0 ? 1 : in.button, 0, 2);
+        int b = std::clamp(in.button <= 0 ? 1 : in.button, 1, 3);
         if (in.down) {
             if (held[p][b]) continue;
             held[p][b] = true;
@@ -111,26 +109,24 @@ void normalizeInputs(std::vector<MacroInput>& inputs) {
         }
     }
     for (int p = 0; p < 2; ++p) {
-        for (int b = 0; b < 3; ++b) {
+        for (int b = 1; b <= 3; ++b) {
             if (!held[p][b]) continue;
             int lastFrame = 0;
             for (auto const& x : out) {
-                if ((x.player2 ? 1 : 0) == p && std::clamp(x.button <= 0 ? 1 : x.button, 0, 2) == b) {
+                if ((x.player2 ? 1 : 0) == p && std::clamp(x.button <= 0 ? 1 : x.button, 1, 3) == b) {
                     lastFrame = std::max(lastFrame, x.frame);
                 }
             }
             MacroInput rel;
             rel.frame = lastFrame + 1;
-            rel.button = b == 0 ? 1 : b;
+            rel.button = b;
             rel.down = false;
             rel.player2 = p != 0;
             out.push_back(rel);
         }
     }
     std::stable_sort(out.begin(), out.end(), [](MacroInput const& a, MacroInput const& b) {
-        if (a.frame != b.frame) return a.frame < b.frame;
-        if (a.player2 != b.player2) return !a.player2;
-        return a.down && !b.down;
+        return a.frame < b.frame;
     });
     inputs = std::move(out);
 }
@@ -628,7 +624,7 @@ bool loadFile(std::filesystem::path const& path, std::string* error) {
                     if (item.contains("down")) miRef.down = item["down"].asBool().unwrapOr(false);
                     else if (item.contains("hold")) miRef.down = item["hold"].asBool().unwrapOr(false);
                     else if (item.contains("isHold")) miRef.down = item["isHold"].asBool().unwrapOr(false);
-                    else if (item.contains("press")) miRef.down = !item["press"].asBool().unwrapOr(false);
+                    else if (item.contains("press")) miRef.down = item["press"].asBool().unwrapOr(true);
                     else miRef.down = true;
                     miRef.button = item.contains("button") ? item["button"].asInt().unwrapOr(1) : 1;
                     if (item.contains("player2")) miRef.player2 = item["player2"].asBool().unwrapOr(false);
@@ -848,6 +844,10 @@ void stop() {
     g_state.playing = false;
     g_state.index = 0;
     g_state.lastFrame = -1;
+    if (auto* pl = PlayLayer::get()) {
+        if (pl->m_player1) pl->m_player1->releaseAllButtons();
+        if (pl->m_player2) pl->m_player2->releaseAllButtons();
+    }
     Notification::create("Macro playback stopped", NotificationIcon::Info, 1.2f)->show();
 }
 
@@ -885,6 +885,8 @@ void tick(GJBaseGameLayer* base) {
     if (pl->m_levelEndAnimationStarted) return;
     if (pl->m_player1 && pl->m_player1->m_isDead) {
         g_state.playing = false;
+        if (pl->m_player1) pl->m_player1->releaseAllButtons();
+        if (pl->m_player2) pl->m_player2->releaseAllButtons();
         Notification::create("Macro stopped: player died", NotificationIcon::Warning, 2.0f)->show();
         return;
     }
@@ -922,22 +924,21 @@ bool normalizeWithResults(std::vector<frame_windows::WindowResult> const& result
     std::vector<bool> used(inputs.size(), false);
     int shifted = 0;
     for (auto const& r : results) {
-        if (r.player2) continue;
         // Move press toward the centre of its valid window when we have the
-        // earlier/later split from the scanner.
+        // earlier/later split from the scanner (macro frames are 1-indexed).
         if (r.pressWindow > 0.0 && (r.earlierWindow > 0.0 || r.laterWindow > 0.0)) {
             int bestIdx = -1;
             int bestDist = 1000000;
             for (std::size_t i = 0; i < inputs.size(); ++i) {
-                if (used[i] || !inputs[i].down || inputs[i].player2) continue;
-                int d = std::abs(inputs[i].frame - static_cast<int>(r.frame));
+                if (used[i] || !inputs[i].down || inputs[i].player2 != r.player2) continue;
+                int d = std::abs(inputs[i].frame - (static_cast<int>(r.frame) + 1));
                 if (d < bestDist && d <= 2) {
                     bestDist = d;
                     bestIdx = static_cast<int>(i);
                 }
             }
             if (bestIdx >= 0) {
-                int delta = static_cast<int>(std::llround((r.earlierWindow - r.laterWindow) * 0.5));
+                int delta = static_cast<int>(std::llround((r.laterWindow - r.earlierWindow) * 0.5));
                 if (delta != 0) {
                     inputs[static_cast<std::size_t>(bestIdx)].frame =
                         std::max(0, inputs[static_cast<std::size_t>(bestIdx)].frame + delta);
@@ -951,15 +952,15 @@ bool normalizeWithResults(std::vector<frame_windows::WindowResult> const& result
             int bestIdx = -1;
             int bestDist = 1000000;
             for (std::size_t i = 0; i < inputs.size(); ++i) {
-                if (used[i] || inputs[i].down || inputs[i].player2) continue;
-                int d = std::abs(inputs[i].frame - static_cast<int>(r.releaseFrame));
+                if (used[i] || inputs[i].down || inputs[i].player2 != r.player2) continue;
+                int d = std::abs(inputs[i].frame - (static_cast<int>(r.releaseFrame) + 1));
                 if (d < bestDist && d <= 2) {
                     bestDist = d;
                     bestIdx = static_cast<int>(i);
                 }
             }
             if (bestIdx >= 0) {
-                int delta = static_cast<int>(std::llround((r.releaseEarlier - r.releaseLater) * 0.5));
+                int delta = static_cast<int>(std::llround((r.releaseLater - r.releaseEarlier) * 0.5));
                 if (delta != 0) {
                     inputs[static_cast<std::size_t>(bestIdx)].frame =
                         std::max(0, inputs[static_cast<std::size_t>(bestIdx)].frame + delta);

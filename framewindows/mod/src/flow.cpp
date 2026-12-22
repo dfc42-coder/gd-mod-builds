@@ -204,6 +204,7 @@ void Controller::resetAll() {
     m_pendingCP = nullptr;
     m_queuedFrame = -1;
     m_replayingInput = false;
+    m_macroPlayingInput = false;
     m_batching = false;
     m_realP1 = nullptr;
     m_realP2 = nullptr;

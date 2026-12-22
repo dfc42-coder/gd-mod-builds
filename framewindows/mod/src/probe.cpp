@@ -117,6 +117,7 @@ void Controller::dropProbe() {
         if (probeLayer->getParent()) {
             probeLayer->removeFromParentAndCleanup(false);
         }
+        probeLayer->removeAllChildrenWithCleanup(true);
         probeLayer->release();
     }
     clearHist();
@@ -825,6 +826,7 @@ bool Controller::checkRange(
     if (axis == ScanAxis::Release && baseline.targetReleaseAt >= 0) {
         stop += offset;
     }
+    if (m_scanNextInputFrame > 0) stop = std::max(stop, m_scanNextInputFrame);
     PathState result = runPath(layer, job, axis, offset, false, stop, false);
     return pathValid(job, baseline, result, axis);
 }
@@ -1050,10 +1052,13 @@ bool Controller::scanClick(PlayLayer* layer, ClickJob& job) {
     {
         std::int64_t nextFrame = -1;
         auto macroInputs = MacroPlayback::inputsSnapshot();
-        std::int64_t after = std::max(job.pressFrame, job.releaseFrame >= 0 ? job.releaseFrame : job.pressFrame);
+        int frameOffset = 0;
+        try { frameOffset = std::stoi(Mod::get()->getSettingValue<std::string>("macro-frame-offset")); } catch (...) {}
+        const std::int64_t relEnd = releaseFrameOf(job);
+        std::int64_t after = std::max(pressFrameOf(job), relEnd >= 0 ? relEnd : pressFrameOf(job));
         for (auto const& in : macroInputs) {
             if (in.player2 == job.player1) continue; // different player check: in.player2 false => p1
-            int f = std::max(0, in.frame - 1); // macro playback is 1-indexed; rawFrame is 0-indexed
+            int f = std::max(0, in.frame + std::clamp(frameOffset, -1, 1) - 1);
             if (f > after) {
                 nextFrame = f;
                 break;
@@ -1172,16 +1177,20 @@ bool Controller::scanClick(PlayLayer* layer, ClickJob& job) {
                   &releaseEarlier, &releaseLater);
     }
 
-    const bool showPress = measurePress && !skipped && !pressOver && inRange(pressWindow);
+    const bool showPress = measurePress && !skipped && !pressOver && pressWindow > 0.0 && inRange(pressWindow);
     const bool showRelease = !skipped && measureRelease && !ignoreRelease &&
-        !releaseOver && inRange(releaseWindow);
+        !releaseOver && releaseWindow > 0.0 && inRange(releaseWindow);
 
     if (measurePress) {
         job.pressDone = true;
         if (!skipped) ++m_measured;
     }
     if (measureRelease) job.releaseDone = true;
-    if (skipped) return false;
+    if (skipped) {
+        job.pressDone = true;
+        job.releaseDone = true;
+        return false;
+    }
 
     // Alignment scan: move the previous click to ±1 frame and re-test this
     // click's window (fast NaN-style alignment check; opt-in setting).
@@ -1219,7 +1228,7 @@ bool Controller::scanClick(PlayLayer* layer, ClickJob& job) {
                         }
                     }
                     m_sourceOverride = std::max<std::int64_t>(
-                        0, prev->pressFrame - std::llabs(static_cast<std::int64_t>(delta)) - 1);
+                        0, prev->pressFrame + std::min(0, delta) - 1);
                     auto base = runPath(layer, job, ScanAxis::Press, 0, false, -1, true);
                     if (sameJump(job, base) && base.resolveFrame >= 0) {
                         double w = 0.0;

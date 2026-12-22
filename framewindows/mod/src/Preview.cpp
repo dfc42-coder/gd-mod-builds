@@ -40,7 +40,6 @@ void Controller::startPreview() {
     std::stable_sort(m_previewEvents.begin(), m_previewEvents.end(), [](PreviewEvent const& a, PreviewEvent const& b) {
         return a.frame < b.frame;
     });
-    m_loadedSession = true;
     resetHUD();
     clearRings();
     MacroPlayback::start();
@@ -54,6 +53,8 @@ void Controller::stopPreview() {
     m_previewEventIndex = 0;
     m_previewLastFrame = -1;
     if (MacroPlayback::playing()) MacroPlayback::stop();
+    clearRings();
+    resetHUD();
     Notification::create("Preview stopped", NotificationIcon::Info, 1.5f)->show();
 }
 

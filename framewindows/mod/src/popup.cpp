@@ -1085,6 +1085,7 @@ protected:
         bool on = !MacroRecorder::recording();
         if (on) {
             if (m_playToggle) m_playToggle->toggle(false);
+            if (frame_windows::Controller::get().previewMode()) frame_windows::Controller::get().stopPreview();
             if (MacroPlayback::playing()) MacroPlayback::stop();
             MacroRecorder::start();
             closeAndResume();
@@ -1101,6 +1102,7 @@ protected:
         bool on = !MacroPlayback::playing();
         if (on) {
             if (m_recordToggle) m_recordToggle->toggle(false);
+            if (frame_windows::Controller::get().previewMode()) frame_windows::Controller::get().stopPreview();
             if (MacroRecorder::recording()) MacroRecorder::stop();
             if (!MacroPlayback::hasMacro()) {
                 std::string err;

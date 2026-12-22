@@ -39,8 +39,9 @@ void stop() {
     Notification::create("Macro recording stopped (0 inputs)", NotificationIcon::Info, 1.5f)->show();
 }
 void onReset() {
-    // Preserve recorded inputs across deaths; full restarts clear explicitly.
+    // A death/retry starts a new attempt; don't concatenate attempts.
     if (!g_recording) return;
+    g_inputs.clear();
 }
 void onFullRestart() {
     if (!g_recording) return;
@@ -77,7 +78,7 @@ bool save(std::filesystem::path const& path, std::string* error) {
             std::ofstream f(path);
             if (!f) { if (error) *error = "Cannot open txt"; return false; }
             for (auto const& in : g_inputs) {
-                f << in.frame << "," << (in.down ? 1 : 0) << "," << (in.player2 ? 1 : 0) << "\n";
+                f << in.frame << "," << in.button << "," << (in.down ? 1 : 0) << "," << (in.player2 ? 1 : 0) << "\n";
             }
             return f.good();
         }
