@@ -11,6 +11,7 @@ using namespace geode::prelude;
 namespace MacroRecorder {
 namespace {
 bool g_recording = false;
+bool saveDefault(std::string* error);
 std::vector<MacroInput> g_inputs;
 }
 
@@ -23,8 +24,19 @@ void start() {
 void stop() {
     if (!g_recording) return;
     g_recording = false;
-    Notification::create(fmt::format("Macro recording stopped ({} inputs)", g_inputs.size()),
-                         NotificationIcon::Success, 2.0f)->show();
+    if (!g_inputs.empty()) {
+        std::string err;
+        if (saveDefault(&err)) {
+            Notification::create(fmt::format("Recording stopped: saved {} inputs", g_inputs.size()),
+                                 NotificationIcon::Success, 2.0f)->show();
+            return;
+        } else {
+            Notification::create(fmt::format("Recording stopped ({} inputs, save failed: {})", g_inputs.size(), err),
+                                 NotificationIcon::Warning, 2.5f)->show();
+            return;
+        }
+    }
+    Notification::create("Macro recording stopped (0 inputs)", NotificationIcon::Info, 1.5f)->show();
 }
 void onReset() {
     // Preserve recorded inputs across deaths; full restarts clear explicitly.
