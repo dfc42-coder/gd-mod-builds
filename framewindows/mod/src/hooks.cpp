@@ -516,7 +516,7 @@ class $modify(FrameWindowsBaseGameLayer, GJBaseGameLayer) {
 #endif
         backups.reserve(16);
 
-        const int safeCount = std::min<int>(objectCount, static_cast<int>(objects->count()));
+        const int safeCount = std::min<int>(objectCount, static_cast<int>(objects->size()));
         for (int i = 0; i < safeCount; ++i) {
             auto* object = objects->at(i);
             if (!safeObject(player, object)) continue;
