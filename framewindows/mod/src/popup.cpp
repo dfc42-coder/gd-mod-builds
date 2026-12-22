@@ -945,6 +945,21 @@ protected:
     void onExportShare(CCObject*) {
         frame_windows::Controller::get().exportSharePackage();
     }
+    void onPreviewStart(CCObject*) {
+        this->onClose(nullptr);
+        frame_windows::Controller::get().startPreview();
+    }
+    void onPreviewStop(CCObject*) {
+        frame_windows::Controller::get().stopPreview();
+    }
+    void onCycleCounterPreset(CCObject*) {
+        static const char* opts[] = {"Jade", "NaN GD"};
+        auto cur = Mod::get()->getSettingValue<std::string>("counter-preset");
+        int idx = cur == opts[1] ? 1 : 0;
+        Mod::get()->setSettingValue<std::string>("counter-preset", opts[(idx + 1) % 2]);
+        frame_windows::Controller::get().buildHUD();
+        updatePage();
+    }
     void onExportScbf(CCObject*) {
         frame_windows::Controller::get().exportScbf();
     }
@@ -1011,7 +1026,9 @@ protected:
         pageLabelRow("HUD Style:", {10.f, -40.5f}, 0.3f);
         pageButton(Mod::get()->getSettingValue<std::string>("hud-style").c_str(), {175.f, -40.5f},
             menu_selector(FrameWindowsPopup::onCycleHudStyle), 0.36f);
-        pageLabelRow("Overflow counts wider than highest band as N+", {10.f, -69.5f}, 0.24f);
+        pageLabelRow("Preset:", {10.f, -69.5f}, 0.3f);
+        pageButton(Mod::get()->getSettingValue<std::string>("counter-preset").c_str(), {175.f, -69.5f},
+            menu_selector(FrameWindowsPopup::onCycleCounterPreset), 0.36f);
     }
 
     void buildShowcasePage() {
@@ -1020,9 +1037,11 @@ protected:
         pageToggle("show-ms", "Show Milliseconds:", {19.f, 18.5f}, {175.f, 18.5f});
         pageToggle("show-hz", "Show Window Hz:", {19.f, -11.5f}, {175.f, -11.5f});
         pageToggle("alignment-scan", "Alignment Scan (slow):", {19.f, -40.5f}, {175.f, -40.5f});
-        pageButton("Breakdown", {38.f, -69.5f}, menu_selector(FrameWindowsPopup::onExportBreakdown), 0.34f);
-        pageButton("SCBF Exp", {108.f, -69.5f}, menu_selector(FrameWindowsPopup::onExportScbf), 0.34f);
-        pageButton("SCBF Imp", {180.f, -69.5f}, menu_selector(FrameWindowsPopup::onImportScbf), 0.34f);
+        pageButton("Preview", {25.f, -69.5f}, menu_selector(FrameWindowsPopup::onPreviewStart), 0.28f);
+        pageButton("Stop Prev", {75.f, -69.5f}, menu_selector(FrameWindowsPopup::onPreviewStop), 0.28f);
+        pageButton("Breakdown", {128.f, -69.5f}, menu_selector(FrameWindowsPopup::onExportBreakdown), 0.28f);
+        pageButton("SCBF Exp", {180.f, -69.5f}, menu_selector(FrameWindowsPopup::onExportScbf), 0.28f);
+        pageButton("SCBF Imp", {230.f, -69.5f}, menu_selector(FrameWindowsPopup::onImportScbf), 0.28f);
     }
 
     void buildResultsPage() {

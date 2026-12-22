@@ -333,7 +333,7 @@ void Controller::scanAxis(
 }
 
 void Controller::scanClicks(PlayLayer* layer) {
-    if (m_scanning || m_platformer || m_resetting ||
+    if (m_previewMode || m_scanning || m_platformer || m_resetting ||
         m_phase != Phase::Recording) return;
 
     for (auto& job : m_clicks) {

@@ -845,6 +845,7 @@ void Controller::afterTick(PlayLayer* layer) {
     moveRings(layer);
     updatePrecisionHUD(layer);
     updateTimeline(layer);
+    updatePreview(layer);
     updateIntroCard(layer);
     if (m_playTag) {
         bool showTag = false;

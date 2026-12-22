@@ -29,8 +29,12 @@ public:
     void refreshTimeline();
     void updateIntroCard(PlayLayer* layer);
     void clearIntroCard();
+    void updatePreview(PlayLayer* layer);
     bool exportBreakdown(bool notify = true);
     bool exportSharePackage(bool notify = true);
+    void startPreview();
+    void stopPreview();
+    bool previewMode() const;
     bool soundsOn() const;
 
     bool batching() const;
@@ -491,6 +495,10 @@ private:
     float m_introSeconds = 0.f;
     cocos2d::CCLabelBMFont* m_lastWindowLabel = nullptr;
     cocos2d::CCLabelBMFont* m_playTag = nullptr;
+    bool m_previewMode = false;
+    std::vector<PreviewEvent> m_previewEvents;
+    std::size_t m_previewEventIndex = 0;
+    std::int64_t m_previewLastFrame = -1;
     bool m_loadedSession = false;
     int m_checkRepeats = 1;
     std::uint64_t m_edgeRechecks = 0;

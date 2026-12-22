@@ -317,6 +317,13 @@ struct RingMarker {
     cocos2d::CCPoint worldPosition = {0.f, 0.f};
 };
 
+struct PreviewEvent {
+    std::int64_t frame = 0;
+    double window = 0.0;
+    float x = 0.f;
+    float y = 0.f;
+};
+
 struct ActiveState {
     EffectGameObject* object = nullptr;
     bool activated = false;

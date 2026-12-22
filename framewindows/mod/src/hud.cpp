@@ -24,6 +24,31 @@ std::string formatWindowFrames(double frames) {
     int dec = windowDecimals();
     return fmt::format("{:.{}f}", frames, dec);
 }
+
+struct NaNPresetRow { Band band; cocos2d::ccColor3B color; };
+const std::array<NaNPresetRow, 7>& nanPresetRows() {
+    static const std::array<NaNPresetRow, 7> rows = {{
+        {{9, 12, "9-12"}, {0xF5, 0x59, 0x59}},
+        {{7, 8, "7-8"}, {0xFF, 0xA6, 0x33}},
+        {{5, 6, "5-6"}, {0xFF, 0xE6, 0x4D}},
+        {{4, 4, "4"}, {0x73, 0xE6, 0x73}},
+        {{3, 3, "3"}, {0x59, 0xCC, 0xF2}},
+        {{2, 2, "2"}, {0x8C, 0x8C, 0xFF}},
+        {{1, 1, "1"}, {0xD9, 0x73, 0xFF}},
+    }};
+    return rows;
+}
+cocos2d::ccColor3B nanPresetColor(double windowFrames) {
+    int w = static_cast<int>(std::ceil(std::max(0.0, windowFrames) - 1e-6));
+    if (w <= 1) return {0xD9, 0x73, 0xFF};
+    if (w == 2) return {0x8C, 0x8C, 0xFF};
+    if (w == 3) return {0x59, 0xCC, 0xF2};
+    if (w == 4) return {0x73, 0xE6, 0x73};
+    if (w <= 6) return {0xFF, 0xE6, 0x4D};
+    if (w <= 8) return {0xFF, 0xA6, 0x33};
+    if (w <= 12) return {0xF5, 0x59, 0x59};
+    return {255, 255, 255};
+}
 }
 
 void Controller::clearRings() {
@@ -190,9 +215,18 @@ void Controller::buildHUD() {
             colors.push_back(p.color);
         }
     } else {
-        buckets = bandsForPreset(windowMax());
-        colors.reserve(buckets.size());
-        for (auto const& b : buckets) colors.push_back(ringColor(static_cast<double>(b.maxFrames)));
+        std::string preset = "Jade";
+        try { preset = Mod::get()->getSettingValue<std::string>("counter-preset"); } catch (...) {}
+        if (preset == "NaN GD") {
+            for (auto const& row : nanPresetRows()) {
+                buckets.push_back(row.band);
+                colors.push_back(row.color);
+            }
+        } else {
+            buckets = bandsForPreset(windowMax());
+            colors.reserve(buckets.size());
+            for (auto const& b : buckets) colors.push_back(ringColor(static_cast<double>(b.maxFrames)));
+        }
     }
     if (buckets.empty()) {
         root->removeFromParentAndCleanup(true);
@@ -350,6 +384,11 @@ void Controller::pulseHUD(double windowFrames) {
 cocos2d::ccColor3B Controller::ringColor(double windowFrames) const {
     cocos2d::ccColor3B custom{255, 255, 255};
     if (wc_rows::colorFor(windowFrames, custom)) return custom;
+    if (!wc_rows::customEnabled()) {
+        std::string preset = "Jade";
+        try { preset = Mod::get()->getSettingValue<std::string>("counter-preset"); } catch (...) {}
+        if (preset == "NaN GD") return nanPresetColor(windowFrames);
+    }
     static const cocos2d::ccColor3B kPalette[] = {
         {0xFF, 0x3B, 0x5C}, // 0 red/pink
         {0xFF, 0x4D, 0x6A}, // 0-1 red/pink
