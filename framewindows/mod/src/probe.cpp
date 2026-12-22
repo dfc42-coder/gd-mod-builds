@@ -1141,7 +1141,14 @@ bool Controller::scanClick(PlayLayer* layer, ClickJob& job) {
         }
     }
 
-    addRing(layer, job, pressWindow, releaseWindow, showPress, showRelease);
+    double displayPress = pressWindow;
+    if (showPress && alignVariants > 0) {
+        std::string alignMode = "This Run";
+        try { alignMode = Mod::get()->getSettingValue<std::string>("alignment-mode"); } catch (...) {}
+        if (alignMode == "Typical") displayPress = (alignMin + alignMax) * 0.5;
+        else if (alignMode == "Worst") displayPress = alignMin;
+    }
+    addRing(layer, job, displayPress, releaseWindow, showPress, showRelease);
     m_checks += pressChecks + releaseChecks;
     WindowResult wr;
     wr.frame = pressFrameOf(job);
@@ -1162,6 +1169,7 @@ bool Controller::scanClick(PlayLayer* layer, ClickJob& job) {
     wr.alignMax = alignMax;
     wr.alignVariants = alignVariants;
     wr.alignCut = alignCut;
+    if (job.wasBuffered) wr.comment = job.fromRing ? "buffered orb" : "buffered";
     m_results.push_back(wr);
     saveResults();
 

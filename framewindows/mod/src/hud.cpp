@@ -12,6 +12,20 @@ using namespace cocos2d;
 
 namespace frame_windows {
 
+namespace {
+int windowDecimals() {
+    try {
+        auto s = Mod::get()->getSettingValue<std::string>("decimal-places");
+        return std::clamp(std::atoi(s.c_str()), 1, 5);
+    } catch (...) { return 3; }
+}
+std::string formatWindowFrames(double frames) {
+    if (frames <= 0.0) return "X";
+    int dec = windowDecimals();
+    return fmt::format("{:.{}f}", frames, dec);
+}
+}
+
 void Controller::clearRings() {
     for (auto const& entry : m_markers) {
         auto* marker = entry.node;
@@ -108,6 +122,8 @@ void Controller::playSound(double frames) {
 
 void Controller::clearHUD() {
     m_counters.clear();
+    m_lastWindowLabel = nullptr;
+    m_playTag = nullptr;
     if (m_hud) {
         if (m_hud->getParent()) {
             m_hud->removeFromParentAndCleanup(true);
@@ -117,15 +133,20 @@ void Controller::clearHUD() {
 }
 
 void Controller::resetHUD() {
+    bool hideZero = false;
+    try { hideZero = Mod::get()->getSettingValue<bool>("hide-zero-rows"); } catch (...) {}
     for (auto& row : m_counters) {
         row.count = 0;
         if (row.valueLabel) {
             row.valueLabel->stopAllActions();
             row.valueLabel->setString("0");
-            row.valueLabel->setScale(.50f);
+            row.valueLabel->setScale(row.baseScale);
             row.valueLabel->setColor(row.baseColor);
+            if (!row.total) row.valueLabel->setVisible(!hideZero);
         }
+        if (row.rangeLabel && !row.total) row.rangeLabel->setVisible(!hideZero);
     }
+    if (m_lastWindowLabel) m_lastWindowLabel->setString("");
 }
 
 void Controller::buildHUD() {
@@ -140,6 +161,15 @@ void Controller::buildHUD() {
     root->setID("frame-windows-counter-hud"_spr);
     m_level->addChild(root, 1000002);
     m_hud = root;
+
+    bool overflowRow = false, hideZero = false, totalRow = false, lastRow = false, playTag = false;
+    try {
+        overflowRow = Mod::get()->getSettingValue<bool>("overflow-row");
+        hideZero = Mod::get()->getSettingValue<bool>("hide-zero-rows");
+        totalRow = Mod::get()->getSettingValue<bool>("total-row");
+        lastRow = Mod::get()->getSettingValue<bool>("show-last-window");
+        playTag = Mod::get()->getSettingValue<bool>("play-tag");
+    } catch (...) {}
 
     std::vector<Band> buckets;
     std::vector<cocos2d::ccColor3B> colors;
@@ -169,28 +199,48 @@ void Controller::buildHUD() {
         m_hud = nullptr;
         return;
     }
-    m_counters.reserve(buckets.size());
 
-    // Jade Counter look: no panel, colored bold rows with labels left and
-    // right-aligned counts, stacked from highest band down to 0-1.
+    std::int64_t maxBand = 0;
+    for (auto const& b : buckets) maxBand = std::max(maxBand, b.maxFrames);
+    bool ascending = buckets.front().minFrames <= buckets.back().minFrames;
+    if (overflowRow && maxBand > 0) {
+        Band ov{maxBand + 1, 999999, fmt::format("{}+", maxBand)};
+        cocos2d::ccColor3B ovColor{255, 255, 255};
+        if (ascending) {
+            buckets.push_back(ov);
+            colors.push_back(ovColor);
+        } else {
+            buckets.insert(buckets.begin(), ov);
+            colors.insert(colors.begin(), ovColor);
+        }
+    }
+    if (totalRow) {
+        buckets.push_back(Band{-1, -1, "Total"});
+        colors.push_back(cocos2d::ccColor3B{255, 255, 255});
+    }
+
+    m_counters.reserve(buckets.size());
     const float rowH = (buckets.size() > 10) ? 13.5f : 15.5f;
     const float textScale = (buckets.size() > 10) ? 0.46f : 0.52f;
     for (std::size_t i = 0; i < buckets.size(); ++i) {
         auto const& bucket = buckets[i];
+        const bool isTotal = bucket.minFrames < 0;
+        const bool isOverflow = !isTotal && bucket.maxFrames >= 999999;
         const float y = -rowH * static_cast<float>(i);
-        const auto color = i < colors.size() ? colors[i] : ringColor(static_cast<std::uint64_t>(bucket.maxFrames));
-
-        if (auto* rangeLabel = cocos2d::CCLabelBMFont::create(
+        const auto color = i < colors.size() ? colors[i] : ringColor(static_cast<std::uint64_t>(std::max<std::int64_t>(0, bucket.maxFrames)));
+        cocos2d::CCLabelBMFont* rangeLabel = nullptr;
+        if (auto* lbl = cocos2d::CCLabelBMFont::create(
             fmt::format("{}:", bucket.label).c_str(), "bigFont.fnt"
         )) {
-            rangeLabel->setAnchorPoint({0.f, .5f});
-            rangeLabel->setPosition({0.f, y});
-            rangeLabel->setScale(textScale);
-            rangeLabel->setColor(color);
-            rangeLabel->setOpacity(255);
-            root->addChild(rangeLabel, 2);
+            lbl->setAnchorPoint({0.f, .5f});
+            lbl->setPosition({0.f, y});
+            lbl->setScale(textScale);
+            lbl->setColor(color);
+            lbl->setOpacity(255);
+            if (hideZero && !isTotal) lbl->setVisible(false);
+            root->addChild(lbl, 2);
+            rangeLabel = lbl;
         }
-
         auto* value = cocos2d::CCLabelBMFont::create("0", "bigFont.fnt");
         if (value) {
             value->setAnchorPoint({0.f, .5f});
@@ -198,31 +248,90 @@ void Controller::buildHUD() {
             value->setScale(textScale);
             value->setColor(color);
             value->setOpacity(255);
+            if (hideZero && !isTotal) value->setVisible(false);
             root->addChild(value, 3);
         }
+        m_counters.push_back({bucket, 0, value, color, rangeLabel, isTotal, isOverflow, textScale});
+    }
 
-        m_counters.push_back({bucket, 0, value, color});
+    float bottomY = -rowH * static_cast<float>(m_counters.size()) - 4.f;
+    if (lastRow) {
+        auto* lbl = cocos2d::CCLabelBMFont::create("Last: -", "bigFont.fnt");
+        if (lbl) {
+            lbl->setAnchorPoint({0.f, 0.5f});
+            lbl->setPosition({0.f, bottomY});
+            lbl->setScale(0.34f);
+            lbl->setColor({220, 230, 245});
+            lbl->setOpacity(210);
+            root->addChild(lbl, 3);
+            m_lastWindowLabel = lbl;
+            bottomY -= 13.f;
+        }
+    }
+    if (playTag) {
+        auto* tag = cocos2d::CCLabelBMFont::create("PLAY", "bigFont.fnt");
+        if (tag) {
+            tag->setAnchorPoint({0.f, 0.5f});
+            tag->setPosition({122.f, 0.f});
+            tag->setScale(0.34f);
+            tag->setColor({120, 255, 160});
+            tag->setOpacity(230);
+            tag->setVisible(false);
+            root->addChild(tag, 4);
+            m_playTag = tag;
+        }
     }
 }
 
 void Controller::pulseHUD(double windowFrames) {
     if (!m_hud || windowFrames <= 0.0) return;
     const std::uint64_t wf = static_cast<std::uint64_t>(std::ceil(windowFrames - 1e-6));
+    bool hideZero = false;
+    try { hideZero = Mod::get()->getSettingValue<bool>("hide-zero-rows"); } catch (...) {}
 
+    if (m_lastWindowLabel) {
+        auto text = fmt::format("Last: {}f ({:.1f}ms, {:.1f}Hz)",
+            formatWindowFrames(windowFrames), windowFrames * 1000.0 / 240.0,
+            240.0 / std::max(0.001, windowFrames));
+        m_lastWindowLabel->setString(text.c_str());
+    }
+
+    bool matched = false;
     for (auto& row : m_counters) {
-        if (wf < static_cast<std::uint64_t>(row.bucket.minFrames) ||
-            wf > static_cast<std::uint64_t>(row.bucket.maxFrames)) {
+        if (row.total) continue;
+        if (wf < static_cast<std::uint64_t>(std::max<std::int64_t>(0, row.bucket.minFrames)) ||
+            wf > static_cast<std::uint64_t>(std::max<std::int64_t>(0, row.bucket.maxFrames))) {
             continue;
         }
-
+        matched = true;
         ++row.count;
+        if (hideZero) {
+            if (row.rangeLabel) row.rangeLabel->setVisible(true);
+            if (row.valueLabel) row.valueLabel->setVisible(true);
+        }
         auto* value = row.valueLabel;
-        if (!value) return;
-        value->stopAllActions();
-        const auto text = fmt::format("{}", row.count);
-        value->setString(text.c_str());
-        value->setColor(row.baseColor);
-        return;
+        if (value) {
+            value->stopAllActions();
+            const auto text = fmt::format("{}", row.count);
+            value->setString(text.c_str());
+            value->setColor(row.baseColor);
+            value->setScale(row.baseScale * 1.20f);
+            value->runAction(cocos2d::CCScaleTo::create(0.12f, row.baseScale));
+        }
+        break;
+    }
+    (void)matched;
+    for (auto& row : m_counters) {
+        if (!row.total) continue;
+        ++row.count;
+        if (auto* value = row.valueLabel) {
+            value->stopAllActions();
+            const auto text = fmt::format("{}", row.count);
+            value->setString(text.c_str());
+            value->setColor(row.baseColor);
+            value->setScale(row.baseScale * 1.20f);
+            value->runAction(cocos2d::CCScaleTo::create(0.12f, row.baseScale));
+        }
     }
 }
 
@@ -271,7 +380,7 @@ cocos2d::CCNode* Controller::newRing(double windowFrames) {
     ring->drawCircle({0.f, 0.f}, 9.0f, clear, 3.0f, colored, 96);
     marker->addChild(ring);
 
-    std::string text = windowFrames <= 0.0 ? std::string("X") : fmt::format("{:.3f}", windowFrames);
+    std::string text = formatWindowFrames(windowFrames);
     if (windowFrames > 0.0) {
         if (Mod::get()->getSettingValue<bool>("show-ms")) {
             text += fmt::format(" ({:.1f}ms)", windowFrames * 1000.0 / 240.0);
@@ -528,7 +637,7 @@ void Controller::updateTimeline(PlayLayer* layer) {
             double fw = hitResult->pressWindow > 0 ? hitResult->pressWindow : hitResult->releaseWindow;
             std::string extra = Mod::get()->getSettingValue<bool>("show-ms")
                 ? fmt::format(" ({:.1f}ms)", fw * 1000.0 / 240.0) : "";
-            m_timelineLabel->setString(fmt::format("Frame {}  Window {:.2f}f{}", hitResult->frame, fw, extra).c_str());
+            m_timelineLabel->setString(fmt::format("Frame {}  Window {}f{}", hitResult->frame, formatWindowFrames(fw), extra).c_str());
         } else {
             m_timelineLabel->setString(fmt::format("Frame {}", now).c_str());
         }
@@ -545,6 +654,7 @@ void Controller::clearIntroCard() {
         m_introNode = nullptr;
     }
     m_introFrames = 0;
+    m_introSeconds = 0.f;
 }
 
 void Controller::updateIntroCard(PlayLayer* layer) {
@@ -592,10 +702,17 @@ void Controller::updateIntroCard(PlayLayer* layer) {
         layer->addChild(root, 1000003);
         m_introNode = root;
         m_introFrames = 0;
+        m_introSeconds = 0.f;
         return;
     }
     ++m_introFrames;
-    if (m_introFrames > 180) clearIntroCard();
+    float dt = 1.f / 60.f;
+    try {
+        auto d = cocos2d::CCDirector::sharedDirector()->getActualDeltaTime();
+        if (d > 0.f && d < 0.25f) dt = d;
+    } catch (...) {}
+    m_introSeconds += dt;
+    if (m_introSeconds > 5.0f) clearIntroCard();
 }
 
 }

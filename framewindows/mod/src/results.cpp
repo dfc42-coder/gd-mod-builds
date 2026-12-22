@@ -397,15 +397,25 @@ std::string sanitizeSessionName(std::string name) {
 std::filesystem::path sessionsDir() { return saveDir() / "sessions"; }
 }
 
-std::vector<std::string> Controller::sessionNames() const {
+std::vector<std::string> Controller::sessionNames(std::string const& filter) const {
     std::vector<std::string> out;
     std::error_code ec;
     auto dir = sessionsDir();
     if (!std::filesystem::exists(dir, ec) || ec) return out;
+    std::string needle = filter;
+    std::transform(needle.begin(), needle.end(), needle.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
     for (auto const& entry : std::filesystem::directory_iterator(dir, ec)) {
         if (ec) break;
         if (!entry.is_regular_file(ec) || ec) continue;
-        if (entry.path().extension() == ".json") out.push_back(entry.path().stem().string());
+        if (entry.path().extension() == ".json") {
+            auto name = entry.path().stem().string();
+            if (!needle.empty()) {
+                std::string low = name;
+                std::transform(low.begin(), low.end(), low.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+                if (low.find(needle) == std::string::npos) continue;
+            }
+            out.push_back(name);
+        }
     }
     std::sort(out.begin(), out.end());
     return out;

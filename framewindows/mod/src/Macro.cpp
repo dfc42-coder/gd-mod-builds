@@ -13,6 +13,7 @@
 #include <fstream>
 #include <sstream>
 #include <cmath>
+#include <cctype>
 #include <cstring>
 #include <set>
 #include <span>
@@ -63,9 +64,10 @@ void addScanDir(std::vector<std::filesystem::path>& out, std::filesystem::path c
         if (!entry.is_regular_file(ec) || ec) continue;
         auto ext = lowerExt(entry.path());
         static const char* kMacroExts[] = {
-            ".gdr2", ".gdr", ".txt", ".json", ".cml", ".slc",
+            ".gdr2", ".gdr", ".txt", ".json", ".cml", ".slc", ".slc2", ".slc3",
             ".ttr", ".ttr2", ".ttr3", ".ttrl", ".echo", ".tcm",
-            ".re4", ".xd", ".scbf1", ".flp", ".ast"
+            ".re", ".re1", ".re2", ".re3", ".re4", ".xd", ".scbf1", ".flp", ".ast",
+            ".brrr", ".mhr", ".replay", ".macro", ".zbf", ".xbot", ".rsh", ".kd", ".ddhor", ".wav"
         };
         bool known = false;
         for (auto* e : kMacroExts) {
@@ -140,21 +142,137 @@ bool parseText(std::filesystem::path const& path, std::vector<MacroInput>& out) 
     std::ifstream f(path);
     if (!f) return false;
     std::string line;
+    int lineNo = 0;
     while (std::getline(f, line)) {
-        if (line.empty() || line[0] == '#') continue;
-        std::replace(line.begin(), line.end(), ',', ' ');
-        std::istringstream ss(line);
-        int frame = 0;
-        int down = 0;
-        int p2 = 0;
-        if (!(ss >> frame >> down)) continue;
-        ss >> p2;
+        ++lineNo;
+        std::string trimmed = line;
+        while (!trimmed.empty() && (trimmed.front() == ' ' || trimmed.front() == '\t' || trimmed.front() == '\r')) trimmed.erase(trimmed.begin());
+        if (trimmed.empty() || trimmed[0] == '#') continue;
+        bool hasAlpha = false;
+        for (unsigned char c : trimmed) {
+            if (std::isalpha(c) || c == '=' || c == ':' || c == '[' || c == '{') { hasAlpha = true; break; }
+        }
+        if (hasAlpha) continue;
+        std::replace(trimmed.begin(), trimmed.end(), ',', ' ');
+        std::replace(trimmed.begin(), trimmed.end(), ';', ' ');
+        std::istringstream ss(trimmed);
+        std::vector<int> nums;
+        int v = 0;
+        while (ss >> v) nums.push_back(v);
+        if (nums.size() == 1) continue; // header/tick-rate line
+        if (nums.size() < 2) continue;
         MacroInput in;
-        in.frame = std::max(0, frame);
+        in.frame = std::max(0, nums[0]);
         in.button = 1;
-        in.down = down != 0;
-        in.player2 = p2 != 0;
+        in.player2 = false;
+        if (nums.size() >= 4) {
+            in.button = nums[1] > 0 ? nums[1] : 1;
+            in.down = nums[2] != 0;
+            in.player2 = nums[3] != 0;
+        } else if (nums.size() == 3) {
+            in.down = nums[1] != 0;
+            in.player2 = nums[2] != 0;
+        } else {
+            in.down = nums[1] != 0;
+        }
         out.push_back(in);
+    }
+    normalizeInputs(out);
+    return !out.empty();
+}
+
+bool parseWav(std::filesystem::path const& path, std::vector<MacroInput>& out) {
+    std::ifstream f(path, std::ios::binary);
+    if (!f) return false;
+    f.seekg(0, std::ios::end);
+    auto size = static_cast<std::size_t>(f.tellg());
+    f.seekg(0, std::ios::beg);
+    if (size < 44) return false;
+    std::vector<uint8_t> buf(size);
+    if (!f.read(reinterpret_cast<char*>(buf.data()), static_cast<std::streamsize>(size))) return false;
+    if (std::memcmp(buf.data(), "RIFF", 4) != 0 || std::memcmp(buf.data() + 8, "WAVE", 4) != 0) return false;
+    uint16_t format = 1, channels = 1, bits = 16;
+    uint32_t sampleRate = 44100;
+    const uint8_t* dataPtr = nullptr;
+    size_t dataSize = 0;
+    size_t pos = 12;
+    auto readU16 = [&](size_t off) -> uint16_t {
+        if (off + 2 > buf.size()) return 0;
+        return static_cast<uint16_t>(buf[off] | (buf[off + 1] << 8));
+    };
+    auto readU32 = [&](size_t off) -> uint32_t {
+        if (off + 4 > buf.size()) return 0;
+        return static_cast<uint32_t>(buf[off]) | (static_cast<uint32_t>(buf[off + 1]) << 8) |
+               (static_cast<uint32_t>(buf[off + 2]) << 16) | (static_cast<uint32_t>(buf[off + 3]) << 24);
+    };
+    while (pos + 8 <= buf.size()) {
+        std::string id(reinterpret_cast<char*>(buf.data() + pos), 4);
+        uint32_t chunkSize = readU32(pos + 4);
+        size_t dataStart = pos + 8;
+        if (id == "fmt " && dataStart + 16 <= buf.size()) {
+            format = readU16(dataStart);
+            channels = std::max<uint16_t>(1, readU16(dataStart + 2));
+            sampleRate = std::max<uint32_t>(1, readU32(dataStart + 4));
+            bits = readU16(dataStart + 14);
+        } else if (id == "data") {
+            dataPtr = buf.data() + dataStart;
+            dataSize = std::min<size_t>(chunkSize, buf.size() - dataStart);
+            break;
+        }
+        pos = dataStart + chunkSize + (chunkSize & 1u);
+    }
+    if (!dataPtr || dataSize == 0 || (bits != 8 && bits != 16 && bits != 24 && bits != 32) ||
+        (format != 1 && format != 3)) return false;
+    const size_t bytesPerSample = bits / 8;
+    const size_t frameStride = bytesPerSample * channels;
+    if (frameStride == 0) return false;
+    const size_t sampleFrames = dataSize / frameStride;
+    auto sampleAt = [&](size_t frameIdx) -> double {
+        size_t off = frameIdx * frameStride;
+        if (off + bytesPerSample > dataSize) return 0.0;
+        if (bits == 8) return (static_cast<int>(dataPtr[off]) - 128) / 128.0;
+        int32_t acc = 0;
+        for (size_t c = 0; c < channels; ++c) {
+            size_t o = off + c * bytesPerSample;
+            int32_t v = 0;
+            if (bytesPerSample == 2) {
+                v = static_cast<int16_t>(dataPtr[o] | (dataPtr[o + 1] << 8));
+            } else if (bytesPerSample == 3) {
+                v = dataPtr[o] | (dataPtr[o + 1] << 8) | (dataPtr[o + 2] << 16);
+                if (v & 0x800000) v |= ~0xFFFFFF;
+            } else {
+                v = static_cast<int32_t>(static_cast<uint32_t>(dataPtr[o]) |
+                    (static_cast<uint32_t>(dataPtr[o + 1]) << 8) |
+                    (static_cast<uint32_t>(dataPtr[o + 2]) << 16) |
+                    (static_cast<uint32_t>(dataPtr[o + 3]) << 24));
+            }
+            acc += v;
+        }
+        double denom = bytesPerSample == 2 ? 32768.0 : (bytesPerSample == 3 ? 8388608.0 : (bytesPerSample == 4 ? 2147483648.0 : 128.0));
+        return (acc / static_cast<double>(channels)) / denom;
+    };
+    double peak = 0.0;
+    for (size_t i = 0; i < sampleFrames; ++i) peak = std::max(peak, std::abs(sampleAt(i)));
+    if (peak < 0.02) return false;
+    double threshold = peak * 0.20;
+    double minGapSec = 0.045;
+    double lastClickSec = -1.0;
+    for (size_t i = 0; i < sampleFrames; ++i) {
+        if (std::abs(sampleAt(i)) < threshold) continue;
+        double t = static_cast<double>(i) / static_cast<double>(sampleRate);
+        if (lastClickSec >= 0.0 && t - lastClickSec < minGapSec) continue;
+        lastClickSec = t;
+        int frame = std::max(0, static_cast<int>(std::llround(t * 240.0)));
+        MacroInput press;
+        press.frame = frame;
+        press.button = 1;
+        press.down = true;
+        press.player2 = false;
+        out.push_back(press);
+        MacroInput release = press;
+        release.frame = frame + 1;
+        release.down = false;
+        out.push_back(release);
     }
     normalizeInputs(out);
     return !out.empty();
@@ -536,7 +654,7 @@ bool loadFile(std::filesystem::path const& path, std::string* error) {
                 if (error) *error = "Failed to parse .cml";
                 return false;
             }
-        } else if (ext == ".slc") {
+        } else if (ext == ".slc" || ext == ".slc2" || ext == ".slc3") {
             std::ifstream file(path.string(), std::ios::binary);
             if (!file) { if (error) *error = "Cannot open .slc"; return false; }
             auto readRes = slc::Replay<>::read(file);
@@ -590,6 +708,11 @@ bool loadFile(std::filesystem::path const& path, std::string* error) {
                 addScaled(inputs, static_cast<int>(in.frame), in.down, in.player2, in.button, fps);
             }
             normalizeInputs(inputs);
+        } else if (ext == ".wav") {
+            if (!parseWav(path, inputs)) {
+                if (error) *error = "No clicks found in wav";
+                return false;
+            }
         } else {
             // Best-effort sniff for other text/JSON macro formats supported by
             // other counters (.ttr/.ttr2/.ttr3/.echo/.xd/.scbf1/.flt/.ast...).
@@ -629,7 +752,7 @@ bool loadFile(std::filesystem::path const& path, std::string* error) {
                     };
                     if (root.isArray()) { parseArr(root); handled = true; }
                     else if (root.isObject()) {
-                        for (char const* key : {"inputs", "events", "actions", "inputsList"}) {
+                        for (char const* key : {"inputs", "events", "actions", "inputsList", "frames", "keys", "clicks", "macro", "replay"}) {
                             if (root.contains(key) && root[key].isArray()) { parseArr(root[key]); handled = true; break; }
                         }
                         if (!handled && root.contains("data") && root["data"].isArray()) {

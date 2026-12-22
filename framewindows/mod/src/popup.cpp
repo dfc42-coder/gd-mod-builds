@@ -314,8 +314,9 @@ protected:
     bool m_editRelease = false;
     int m_sessionIndex = 0;
     int m_rowIndex = 0;
+    std::string m_sessionFilter;
     std::string m_compareText = "";
-    static constexpr int kPageCount = 11;
+    static constexpr int kPageCount = 12;
 
     static CCLabelBMFont* label(CCNode* parent, const char* text, const char* font, float scale, CCPoint pos, CCPoint anchor = {0.5f, 0.5f}, GLubyte opacity = 255) {
         auto* l = CCLabelBMFont::create(text, font);
@@ -424,6 +425,10 @@ protected:
         if (id == "show-timeline") frame_windows::Controller::get().refreshTimeline();
         if (id == "show-ms" || id == "show-hz") frame_windows::Controller::get().buildHUD();
         if (id == "show-intro-card" && !value) frame_windows::Controller::get().clearIntroCard();
+        if (id == "overflow-row" || id == "hide-zero-rows" || id == "total-row" ||
+            id == "show-last-window" || id == "play-tag") {
+            frame_windows::Controller::get().buildHUD();
+        }
         syncToggles();
     }
 
@@ -663,20 +668,20 @@ protected:
         updatePage();
     }
     std::string currentSessionName() {
-        auto names = frame_windows::Controller::get().sessionNames();
+        auto names = frame_windows::Controller::get().sessionNames(m_sessionFilter);
         if (names.empty()) return "";
         if (m_sessionIndex < 0) m_sessionIndex = 0;
         m_sessionIndex %= static_cast<int>(names.size());
         return names[static_cast<std::size_t>(m_sessionIndex)];
     }
     void onSessionPrev(CCObject*) {
-        auto names = frame_windows::Controller::get().sessionNames();
+        auto names = frame_windows::Controller::get().sessionNames(m_sessionFilter);
         if (names.empty()) return;
         m_sessionIndex = (m_sessionIndex + static_cast<int>(names.size()) - 1) % static_cast<int>(names.size());
         updatePage();
     }
     void onSessionNext(CCObject*) {
-        auto names = frame_windows::Controller::get().sessionNames();
+        auto names = frame_windows::Controller::get().sessionNames(m_sessionFilter);
         if (names.empty()) return;
         m_sessionIndex = (m_sessionIndex + 1) % static_cast<int>(names.size());
         updatePage();
@@ -894,7 +899,7 @@ protected:
 
     void buildSessionsPage() {
         auto& c = frame_windows::Controller::get();
-        auto names = c.sessionNames();
+        auto names = c.sessionNames(m_sessionFilter);
         auto name = currentSessionName();
         std::string info = names.empty() ? "No saved sessions" : fmt::format("Session {}/{}: {}", m_sessionIndex + 1, names.size(), name);
         pageLabelRow(info.c_str(), {19.f, 76.5f}, 0.3f);
@@ -902,15 +907,23 @@ protected:
         pageButton("Next", {78.f, 47.5f}, menu_selector(FrameWindowsPopup::onSessionNext), 0.36f);
         pageButton("Save", {132.f, 47.5f}, menu_selector(FrameWindowsPopup::onSessionSave), 0.36f);
         pageButton("Load", {188.f, 47.5f}, menu_selector(FrameWindowsPopup::onSessionLoad), 0.36f);
-        pageButton("Delete", {42.f, 18.5f}, menu_selector(FrameWindowsPopup::onSessionDelete), 0.36f);
-        pageButton("Compare", {112.f, 18.5f}, menu_selector(FrameWindowsPopup::onSessionCompare), 0.36f);
-        pageButton("FWC Imp", {182.f, 18.5f}, menu_selector(FrameWindowsPopup::onImportFwc), 0.34f);
+        pageButton("Delete", {42.f, 18.5f}, menu_selector(FrameWindowsPopup::onSessionDelete), 0.34f);
+        pageButton("Compare", {112.f, 18.5f}, menu_selector(FrameWindowsPopup::onSessionCompare), 0.34f);
+        pageButton("Merge", {182.f, 18.5f}, menu_selector(FrameWindowsPopup::onSessionMerge), 0.34f);
         pageButton("FWC Exp", {42.f, -11.5f}, menu_selector(FrameWindowsPopup::onExportFwc), 0.34f);
         pageButton("JSON Exp", {112.f, -11.5f}, menu_selector(FrameWindowsPopup::onExportResults), 0.34f);
         pageButton("JSON Imp", {182.f, -11.5f}, menu_selector(FrameWindowsPopup::onImportResults), 0.34f);
         pageLabelRow(m_compareText.empty() ? c.resultsSummary().c_str() : m_compareText.c_str(), {19.f, -40.5f}, 0.26f);
-        pageButton("Merge", {45.f, -69.5f}, menu_selector(FrameWindowsPopup::onSessionMerge), 0.34f);
-        pageButton("Clear", {155.f, -69.5f}, menu_selector(FrameWindowsPopup::onClearResults), 0.34f);
+        auto* filterInput = geode::TextInput::create(175.f, "Search sessions...");
+        if (filterInput) {
+            filterInput->setPosition({82.f, -69.5f});
+            filterInput->setScale(0.56f);
+            filterInput->setString(m_sessionFilter);
+            filterInput->setCallback([this](std::string const& text) { m_sessionFilter = text; });
+            m_root->addChild(filterInput);
+            m_pageNodes.push_back(filterInput);
+        }
+        pageButton("Find", {195.f, -69.5f}, menu_selector(FrameWindowsPopup::onSessionFind), 0.34f);
     }
 
     void onExportBreakdown(CCObject*) {
@@ -922,6 +935,56 @@ protected:
     void onImportScbf(CCObject*) {
         frame_windows::Controller::get().importScbf();
         updatePage();
+    }
+
+    void onSessionFind(CCObject*) {
+        m_sessionIndex = 0;
+        updatePage();
+    }
+    void onCycleDecimals(CCObject*) {
+        static const char* opts[] = {"1", "2", "3", "4", "5"};
+        auto cur = Mod::get()->getSettingValue<std::string>("decimal-places");
+        int idx = 0;
+        for (int i = 0; i < 5; ++i) if (cur == opts[i]) { idx = i; break; }
+        Mod::get()->setSettingValue<std::string>("decimal-places", opts[(idx + 1) % 5]);
+        frame_windows::Controller::get().buildHUD();
+        updatePage();
+    }
+    void onCycleAlignmentMode(CCObject*) {
+        static const char* opts[] = {"This Run", "Typical", "Worst"};
+        auto cur = Mod::get()->getSettingValue<std::string>("alignment-mode");
+        int idx = 0;
+        for (int i = 0; i < 3; ++i) if (cur == opts[i]) { idx = i; break; }
+        Mod::get()->setSettingValue<std::string>("alignment-mode", opts[(idx + 1) % 3]);
+        updatePage();
+    }
+    CCMenuItemToggler* pageToggleAt(char const* settingId, char const* text, CCPoint labelPos, CCPoint togglePos) {
+        pageLabelRow(text, labelPos, 0.3f);
+        auto* on = CCSprite::createWithSpriteFrameName("GJ_checkOn_001.png");
+        auto* off = CCSprite::createWithSpriteFrameName("GJ_checkOff_001.png");
+        auto* t = CCMenuItemToggler::create(off, on, this, menu_selector(FrameWindowsPopup::onToggle));
+        t->setPosition(togglePos);
+        t->setScale(0.5f);
+        t->toggle(Mod::get()->getSettingValue<bool>(settingId));
+        t->setID(settingId);
+        m_root->addChild(t);
+        m_pageNodes.push_back(t);
+        return t;
+    }
+    void buildCounterLookPage() {
+        pageToggleAt("overflow-row", "Overflow N+:", {10.f, 76.5f}, {100.f, 76.5f});
+        pageToggleAt("hide-zero-rows", "Hide Zero:", {132.f, 76.5f}, {228.f, 76.5f});
+        pageToggleAt("total-row", "Total Row:", {10.f, 47.5f}, {100.f, 47.5f});
+        pageToggleAt("show-last-window", "Last Window:", {132.f, 47.5f}, {228.f, 47.5f});
+        pageToggleAt("play-tag", "PLAY Tag:", {10.f, 18.5f}, {100.f, 18.5f});
+        pageLabelRow("Alignment Mode:", {132.f, 18.5f}, 0.3f);
+        pageButton(Mod::get()->getSettingValue<std::string>("alignment-mode").c_str(), {228.f, 18.5f},
+            menu_selector(FrameWindowsPopup::onCycleAlignmentMode), 0.34f);
+        pageLabelRow("Marker Decimals:", {10.f, -11.5f}, 0.3f);
+        pageButton(Mod::get()->getSettingValue<std::string>("decimal-places").c_str(), {175.f, -11.5f},
+            menu_selector(FrameWindowsPopup::onCycleDecimals), 0.36f);
+        pageLabelRow("Overflow counts wider than highest band as N+", {10.f, -40.5f}, 0.24f);
+        pageLabelRow("Hide Zero hides rows until first count", {10.f, -69.5f}, 0.24f);
     }
 
     void buildShowcasePage() {
@@ -1007,6 +1070,7 @@ protected:
         if (p == 8) { buildSessionsPage(); return; }
         if (p == 9) { buildRowsPage(); return; }
         if (p == 10) { buildShowcasePage(); return; }
+        if (p == 11) { buildCounterLookPage(); return; }
         if (p == 3) {
             pageLabelRow("Max Window:", {19.f, 76.5f}, 0.32f);
             auto* spr = ButtonSprite::create(

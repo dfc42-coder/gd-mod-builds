@@ -846,6 +846,11 @@ void Controller::afterTick(PlayLayer* layer) {
     updatePrecisionHUD(layer);
     updateTimeline(layer);
     updateIntroCard(layer);
+    if (m_playTag) {
+        bool showTag = false;
+        try { showTag = Mod::get()->getSettingValue<bool>("play-tag") && MacroPlayback::playing(); } catch (...) {}
+        m_playTag->setVisible(showTag);
+    }
     if (!m_hud && countersOn()) buildHUD();
 
     if (m_phase == Phase::Recording && !m_started &&

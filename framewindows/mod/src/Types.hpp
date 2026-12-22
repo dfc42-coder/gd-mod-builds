@@ -145,6 +145,10 @@ struct CountRow {
     std::uint64_t count = 0;
     cocos2d::CCLabelBMFont* valueLabel = nullptr;
     cocos2d::ccColor3B baseColor{255, 255, 255};
+    cocos2d::CCLabelBMFont* rangeLabel = nullptr;
+    bool total = false;
+    bool overflow = false;
+    float baseScale = 0.52f;
 };
 
 inline std::vector<Band> bandsForPreset(std::int64_t preset) {

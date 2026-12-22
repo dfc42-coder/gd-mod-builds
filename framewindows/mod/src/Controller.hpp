@@ -75,7 +75,7 @@ public:
     bool importResults(bool notify = true);
     void clearResults();
     void rebuildRingsFromResults();
-    std::vector<std::string> sessionNames() const;
+    std::vector<std::string> sessionNames(std::string const& filter = "") const;
     bool saveSession(std::string const& name, bool notify = true);
     bool loadSession(std::string const& name, bool notify = true);
     bool deleteSession(std::string const& name, bool notify = true);
@@ -487,6 +487,9 @@ private:
     cocos2d::CCLabelBMFont* m_timelineLabel = nullptr;
     cocos2d::CCNode* m_introNode = nullptr;
     int m_introFrames = 0;
+    float m_introSeconds = 0.f;
+    cocos2d::CCLabelBMFont* m_lastWindowLabel = nullptr;
+    cocos2d::CCLabelBMFont* m_playTag = nullptr;
     bool m_loadedSession = false;
     int m_checkRepeats = 1;
     std::uint64_t m_edgeRechecks = 0;

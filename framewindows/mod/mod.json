@@ -8,9 +8,9 @@
 	},
 	"id": "window.counter",
 	"name": "Window Counter",
-	"version": "v3.8.0",
+	"version": "v3.9.0",
 	"developer": "Lasokar",
-	"description": "Real-engine frame window counter: multi-format macros incl .scbf1 + recorder + auto pathfinder, CBF fractional windows, rigorous edge validation + alignment scan, NaNDL L* precision HUD (8 models), custom rows/sounds, showcase intro card/timeline/breakdown export, saved sessions, NaNDL/FWC/SCBF export, manual editor, Jade overlay and xDBot 3-panel menu.",
+	"description": "Real-engine frame window counter: broad macro imports incl .wav clicks + .scbf1, recorder/auto path, CBF fractional windows, edge validation + alignment scan modes, NaNDL L* HUD (8 models), custom rows/sounds, overflow/hide-zero/total/last-window counter, 5s intro card, timeline, session search/merge, NaNDL/FWC/SCBF export, manual editor, Jade overlay + xDBot 3-panel UI.",
 	"tags": [
 		"gameplay",
 		"utility",
@@ -221,6 +221,50 @@
 			"description": "Re-tests each click with the previous click shifted to its window edges and records cut/shared alignment variants (slower).",
 			"type": "bool",
 			"default": false
+		},
+		"overflow-row": {
+			"name": "Overflow Row (N+)",
+			"description": "Adds a top N+ counter row that counts windows wider than the highest tracked band.",
+			"type": "bool",
+			"default": false
+		},
+		"hide-zero-rows": {
+			"name": "Hide Zero Counter Rows",
+			"description": "Hide HUD counter rows until their first counted input.",
+			"type": "bool",
+			"default": false
+		},
+		"total-row": {
+			"name": "Total Counter Row",
+			"description": "Adds a Total row that counts every positive window on the HUD.",
+			"type": "bool",
+			"default": false
+		},
+		"show-last-window": {
+			"name": "Show Last Window Row",
+			"description": "Shows the most recent window in frames, ms and Hz under the counter rows.",
+			"type": "bool",
+			"default": false
+		},
+		"play-tag": {
+			"name": "PLAY Tag",
+			"description": "Shows a PLAY tag on the counter while macro playback is active.",
+			"type": "bool",
+			"default": false
+		},
+		"decimal-places": {
+			"name": "Window Decimals",
+			"description": "Number of decimal places shown for fractional window markers/timeline.",
+			"type": "string",
+			"one-of": ["1", "2", "3", "4", "5"],
+			"default": "3"
+		},
+		"alignment-mode": {
+			"name": "Alignment Count Mode",
+			"description": "Which alignment value the HUD/markers count when Alignment Scan has data: this run, typical (mid of min/max), or worst (min).",
+			"type": "string",
+			"one-of": ["This Run", "Typical", "Worst"],
+			"default": "This Run"
 		}
 	}
 }
