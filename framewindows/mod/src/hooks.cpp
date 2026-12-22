@@ -1,6 +1,7 @@
 #include "Controller.hpp"
 #include "UI.hpp"
 #include "Macro.hpp"
+#include "Recorder.hpp"
 #include <Geode/modify/CCParticleSystemQuad.hpp>
 #include <Geode/modify/ShaderLayer.hpp>
 #include <Geode/modify/CameraTriggerGameObject.hpp>
