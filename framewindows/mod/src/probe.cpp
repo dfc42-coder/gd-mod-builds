@@ -1,4 +1,5 @@
 #include "Controller.hpp"
+#include "Macro.hpp"
 
 using namespace geode::prelude;
 using namespace cocos2d;
@@ -440,8 +441,11 @@ PathState Controller::runPath(
     const auto groundEnd = cubePress
         ? kCubeLimit
         : kGroundMax;
-    const auto jumpDeadline =
+    auto jumpDeadline =
         std::max(targetPress, targetRelease >= 0 ? targetRelease : targetPress) + groundEnd;
+    if (m_scanNextInputFrame > 0) {
+        jumpDeadline = std::max(jumpDeadline, m_scanNextInputFrame + 30);
+    }
     std::int64_t hardStop = stopAt >= 0 ? stopAt : jumpDeadline;
     std::int64_t minEnd = -1;
     int settledFrames = 0;
@@ -459,8 +463,11 @@ PathState Controller::runPath(
             );
         }
     }
+    if (m_scanNextInputFrame > 0) {
+        hardStop = std::max(hardStop, m_scanNextInputFrame + 30);
+    }
     const auto safetyStop = std::max<std::int64_t>(
-        hardStop,
+        std::max(hardStop, stopAt),
         source->frame + (cubePress ? kHoldLimit : kProbeLimit) + kPadding
     );
     constexpr float playerStep = 60.f / static_cast<float>(kPhysicsHz);
@@ -549,6 +556,9 @@ PathState Controller::runPath(
                     flying ? kFlightMax : groundEnd
                 );
             }
+            if (m_scanNextInputFrame > 0) {
+                hardStop = std::max(hardStop, m_scanNextInputFrame + 30);
+            }
         }
 
         if (m_probeJumped && stopAt < 0) {
@@ -559,6 +569,9 @@ PathState Controller::runPath(
                 hardStop = now + (
                     flying ? kFlightMax : groundEnd
                 );
+                if (m_scanNextInputFrame > 0) {
+                    hardStop = std::max(hardStop, m_scanNextInputFrame + 30);
+                }
                 settledFrames = 0;
             }
         }
@@ -577,7 +590,9 @@ PathState Controller::runPath(
             if (now >= hardStop) break;
             continue;
         }
-        if (probeReady(probe)) {
+        if (m_scanNextInputFrame > 0 && now < m_scanNextInputFrame) {
+            settledFrames = 0;
+        } else if (probeReady(probe)) {
             ++settledFrames;
             if (settledFrames >= kGroundSteps) break;
         } else {
@@ -984,6 +999,21 @@ bool Controller::scanClick(PlayLayer* layer, ClickJob& job) {
     if (!layer || layer != m_level || m_platformer || m_resetting ||
         !job.canScan || !job.activated) {
         return false;
+    }
+    struct NextGuard { Controller* self; ~NextGuard() { self->m_scanNextInputFrame = -1; } } nextGuard{this};
+    {
+        std::int64_t nextFrame = -1;
+        auto macroInputs = MacroPlayback::inputsSnapshot();
+        std::int64_t after = std::max(job.pressFrame, job.releaseFrame >= 0 ? job.releaseFrame : job.pressFrame);
+        for (auto const& in : macroInputs) {
+            if (in.player2 == job.player1) continue; // different player check: in.player2 false => p1
+            int f = in.frame;
+            if (f > after) {
+                nextFrame = f;
+                break;
+            }
+        }
+        m_scanNextInputFrame = nextFrame;
     }
     if (!m_probeLayer) setupProbe(layer);
     if (!m_probeLayer) return false;

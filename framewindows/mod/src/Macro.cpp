@@ -828,6 +828,7 @@ bool loadLatest(std::string* error) {
 bool hasMacro() { return g_state.loaded; }
 std::string macroName() { return g_state.name; }
 std::filesystem::path macroPath() { return g_state.path; }
+std::vector<MacroInput> inputsSnapshot() { return g_state.inputs; }
 std::size_t macroCount() { return g_state.inputs.size(); }
 bool playing() { return g_state.playing; }
 
