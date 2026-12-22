@@ -429,7 +429,10 @@ protected:
         bool value = !cur;
         Mod::get()->setSettingValue<bool>(id, value);
         geode::queueInMainThread([t, value] { if (t) t->toggle(value); });
-        if (id == "show-rings" && !value) frame_windows::Controller::get().clearRings();
+        if (id == "show-rings") {
+            if (!value) frame_windows::Controller::get().clearRings();
+            else frame_windows::Controller::get().rebuildRingsFromResults();
+        }
         if (id == "show-counters") frame_windows::Controller::get().buildHUD();
         if (id == "layout-mode") {
             frame_windows::Controller::get().refreshLayout(PlayLayer::get());
@@ -623,8 +626,11 @@ protected:
         if (auto* p = PrecisionParamsPopup::create()) p->show();
     }
     void onRecordStart(CCObject*) {
+        auto& c = frame_windows::Controller::get();
+        if (c.previewMode()) c.stopPreview();
+        if (MacroPlayback::playing()) MacroPlayback::stop();
         MacroRecorder::start();
-        updatePage();
+        closeAndResume();
     }
     void onRecordStop(CCObject*) {
         MacroRecorder::stop();
@@ -654,7 +660,10 @@ protected:
         updatePage();
     }
     void onPlayLoaded(CCObject*) {
-        this->onClose(nullptr);
+        auto& c = frame_windows::Controller::get();
+        if (c.previewMode()) c.stopPreview();
+        if (MacroRecorder::recording()) MacroRecorder::stop();
+        closeAndResume();
         MacroPlayback::start();
     }
     void onAutoPath(CCObject*) {
@@ -963,8 +972,11 @@ protected:
         frame_windows::Controller::get().exportSharePackage();
     }
     void onPreviewStart(CCObject*) {
-        this->onClose(nullptr);
-        frame_windows::Controller::get().startPreview();
+        auto& c = frame_windows::Controller::get();
+        if (MacroRecorder::recording()) MacroRecorder::stop();
+        if (MacroPlayback::playing()) MacroPlayback::stop();
+        closeAndResume();
+        c.startPreview();
     }
     void onPreviewStop(CCObject*) {
         frame_windows::Controller::get().stopPreview();

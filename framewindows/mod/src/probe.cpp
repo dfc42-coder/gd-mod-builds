@@ -1049,7 +1049,7 @@ bool Controller::scanClick(PlayLayer* layer, ClickJob& job) {
         return false;
     }
     struct NextGuard { Controller* self; ~NextGuard() { self->m_scanNextInputFrame = -1; } } nextGuard{this};
-    {
+    if (MacroPlayback::playing()) {
         std::int64_t nextFrame = -1;
         auto macroInputs = MacroPlayback::inputsSnapshot();
         int frameOffset = 0;

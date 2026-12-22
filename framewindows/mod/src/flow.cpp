@@ -1,4 +1,5 @@
 #include "Controller.hpp"
+#include "Macro.hpp"
 
 using namespace geode::prelude;
 using namespace cocos2d;
@@ -144,6 +145,7 @@ void Controller::idle() {
 }
 
 void Controller::resetAll() {
+    if (MacroPlayback::playing()) MacroPlayback::stop();
     undoClones(m_level);
     showWorld(m_level);
     clearRings();

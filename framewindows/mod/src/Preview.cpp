@@ -16,6 +16,10 @@ void Controller::startPreview() {
         Notification::create("No counted windows to preview (load or count first)", NotificationIcon::Warning, 2.2f)->show();
         return;
     }
+    if (!PlayLayer::get()) {
+        Notification::create("Enter a level first", NotificationIcon::Warning, 2.0f)->show();
+        return;
+    }
     if (!MacroPlayback::hasMacro()) {
         std::string err;
         if (!MacroPlayback::loadLatest(&err)) {
@@ -43,6 +47,12 @@ void Controller::startPreview() {
     resetHUD();
     clearRings();
     MacroPlayback::start();
+    if (!MacroPlayback::playing()) {
+        m_previewMode = false;
+        m_previewEvents.clear();
+        Notification::create("Preview failed to start playback", NotificationIcon::Warning, 2.0f)->show();
+        return;
+    }
     Notification::create(fmt::format("Preview playback: {} counted windows", m_results.size()), NotificationIcon::Info, 2.0f)->show();
 }
 

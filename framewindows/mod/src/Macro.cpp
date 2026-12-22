@@ -879,17 +879,26 @@ void start() {
 void tick(GJBaseGameLayer* base) {
     if (!g_state.playing || !g_state.loaded) return;
     auto* pl = typeinfo_cast<PlayLayer*>(base);
-    if (!pl || pl != PlayLayer::get()) return;
     auto& controller = frame_windows::Controller::get();
-    if (!controller.allowMacroPlayback(pl)) return;
-    if (pl->m_levelEndAnimationStarted) return;
-    if (pl->m_player1 && pl->m_player1->m_isDead) {
+    if (!pl || pl != PlayLayer::get()) {
         g_state.playing = false;
-        if (pl->m_player1) pl->m_player1->releaseAllButtons();
-        if (pl->m_player2) pl->m_player2->releaseAllButtons();
-        Notification::create("Macro stopped: player died", NotificationIcon::Warning, 2.0f)->show();
+        g_state.index = 0;
+        g_state.lastFrame = -1;
         return;
     }
+    if (pl->m_levelEndAnimationStarted || (pl->m_player1 && pl->m_player1->m_isDead)) {
+        const bool died = pl->m_player1 && pl->m_player1->m_isDead;
+        g_state.playing = false;
+        g_state.index = 0;
+        g_state.lastFrame = -1;
+        if (pl->m_player1) pl->m_player1->releaseAllButtons();
+        if (pl->m_player2) pl->m_player2->releaseAllButtons();
+        if (controller.previewMode()) controller.stopPreview();
+        Notification::create(died ? "Macro stopped: player died" : "Macro stopped: level ended",
+                             died ? NotificationIcon::Warning : NotificationIcon::Success, 2.0f)->show();
+        return;
+    }
+    if (!controller.allowMacroPlayback(pl)) return;
     int cur = physicsFrame(pl);
     if (cur < g_state.lastFrame) {
         g_state.index = 0;
@@ -923,6 +932,9 @@ bool normalizeWithResults(std::vector<frame_windows::WindowResult> const& result
     auto inputs = g_state.inputs;
     std::vector<bool> used(inputs.size(), false);
     int shifted = 0;
+    int frameOffset = 0;
+    try { frameOffset = std::stoi(Mod::get()->getSettingValue<std::string>("macro-frame-offset")); } catch (...) {}
+    frameOffset = std::clamp(frameOffset, -1, 1);
     for (auto const& r : results) {
         // Move press toward the centre of its valid window when we have the
         // earlier/later split from the scanner (macro frames are 1-indexed).
@@ -931,7 +943,7 @@ bool normalizeWithResults(std::vector<frame_windows::WindowResult> const& result
             int bestDist = 1000000;
             for (std::size_t i = 0; i < inputs.size(); ++i) {
                 if (used[i] || !inputs[i].down || inputs[i].player2 != r.player2) continue;
-                int d = std::abs(inputs[i].frame - (static_cast<int>(r.frame) + 1));
+                int d = std::abs(inputs[i].frame - (static_cast<int>(r.frame) + 1 - frameOffset));
                 if (d < bestDist && d <= 2) {
                     bestDist = d;
                     bestIdx = static_cast<int>(i);
@@ -939,10 +951,10 @@ bool normalizeWithResults(std::vector<frame_windows::WindowResult> const& result
             }
             if (bestIdx >= 0) {
                 int delta = static_cast<int>(std::llround((r.laterWindow - r.earlierWindow) * 0.5));
+                used[static_cast<std::size_t>(bestIdx)] = true;
                 if (delta != 0) {
                     inputs[static_cast<std::size_t>(bestIdx)].frame =
                         std::max(0, inputs[static_cast<std::size_t>(bestIdx)].frame + delta);
-                    used[static_cast<std::size_t>(bestIdx)] = true;
                     ++shifted;
                 }
             }
@@ -953,7 +965,7 @@ bool normalizeWithResults(std::vector<frame_windows::WindowResult> const& result
             int bestDist = 1000000;
             for (std::size_t i = 0; i < inputs.size(); ++i) {
                 if (used[i] || inputs[i].down || inputs[i].player2 != r.player2) continue;
-                int d = std::abs(inputs[i].frame - (static_cast<int>(r.releaseFrame) + 1));
+                int d = std::abs(inputs[i].frame - (static_cast<int>(r.releaseFrame) + 1 - frameOffset));
                 if (d < bestDist && d <= 2) {
                     bestDist = d;
                     bestIdx = static_cast<int>(i);
@@ -961,10 +973,10 @@ bool normalizeWithResults(std::vector<frame_windows::WindowResult> const& result
             }
             if (bestIdx >= 0) {
                 int delta = static_cast<int>(std::llround((r.releaseLater - r.releaseEarlier) * 0.5));
+                used[static_cast<std::size_t>(bestIdx)] = true;
                 if (delta != 0) {
                     inputs[static_cast<std::size_t>(bestIdx)].frame =
                         std::max(0, inputs[static_cast<std::size_t>(bestIdx)].frame + delta);
-                    used[static_cast<std::size_t>(bestIdx)] = true;
                     ++shifted;
                 }
             }
