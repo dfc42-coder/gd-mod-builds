@@ -798,6 +798,7 @@ class $modify(FrameWindowsPlayLayer, PlayLayer) {
     void resetLevelFromStart() {
         auto& controller = frame_windows::Controller::get();
         if (controller.probing()) return;
+        MacroRecorder::onFullRestart();
         const bool internal = controller.internalReset();
         controller.beforeReset(this);
         PlayLayer::resetLevelFromStart();

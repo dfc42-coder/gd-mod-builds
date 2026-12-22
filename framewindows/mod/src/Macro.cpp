@@ -893,13 +893,19 @@ void tick(GJBaseGameLayer* base) {
         g_state.index = 0;
     }
     g_state.lastFrame = cur;
-    const bool flipP2 = GameManager::sharedState() && GameManager::sharedState()->getGameVariable("0010");
-    while (g_state.index < g_state.inputs.size() && g_state.inputs[g_state.index].frame <= cur) {
+    int frameOffset = 0;
+    try {
+        frameOffset = std::stoi(Mod::get()->getSettingValue<std::string>("macro-frame-offset"));
+    } catch (...) { frameOffset = 0; }
+    frameOffset = std::clamp(frameOffset, -1, 1);
+    while (g_state.index < g_state.inputs.size() &&
+           g_state.inputs[g_state.index].frame + frameOffset <= cur) {
         auto const& in = g_state.inputs[g_state.index++];
-        const bool isP1 = !(in.player2 ^ flipP2);
-        controller.setReplayingInput(true);
-        pl->handleButton(in.down, in.button, isP1);
-        controller.setReplayingInput(false);
+        // GJBaseGameLayer::handleButton already applies game variable "0010";
+        // pass isPlayer1 = !gdrPlayer2 without pre-flipping.
+        controller.setMacroPlayingInput(true);
+        pl->handleButton(in.down, in.button, !in.player2);
+        controller.setMacroPlayingInput(false);
     }
     if (g_state.index >= g_state.inputs.size()) {
         g_state.playing = false;

@@ -9,6 +9,7 @@ namespace MacroRecorder {
     void start();
     void stop();
     void onReset();
+    void onFullRestart();
     bool recording();
     bool hasRecording();
     void record(int frame, bool down, int button, bool player2);

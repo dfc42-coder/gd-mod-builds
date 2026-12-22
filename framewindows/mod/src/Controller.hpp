@@ -49,6 +49,7 @@ public:
     bool probing() const;
     bool allowMacroPlayback(PlayLayer* layer) const;
     void setReplayingInput(bool value) { m_replayingInput = value; }
+    void setMacroPlayingInput(bool value) { m_macroPlayingInput = value; }
     void clearProbeHit();
     bool hideGround(GJGroundLayer* ground) const;
     GJGroundLayer* probeG1() const;
@@ -441,6 +442,7 @@ private:
     int m_restartDelay = 0;
     CheckpointObject* m_pendingCP = nullptr;
     bool m_replayingInput = false;
+    bool m_macroPlayingInput = false;
     bool m_sendingJump = false;
     bool m_jumpP1 = true;
     int m_firstBtn = static_cast<int>(PlayerButton::Jump);

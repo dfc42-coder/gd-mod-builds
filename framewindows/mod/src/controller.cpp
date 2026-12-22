@@ -484,7 +484,7 @@ void Controller::afterJump(
     }
 
     const auto atFrame = rawFrame(m_level);
-    if (MacroRecorder::recording()) {
+    if (MacroRecorder::recording() && !m_macroPlayingInput) {
         MacroRecorder::record(static_cast<int>(atFrame) + 1, down, static_cast<int>(button), !isPlayer1);
     }
 
@@ -927,7 +927,6 @@ void Controller::afterUpdate(GJBaseGameLayer* base) {
     if (static_cast<GJBaseGameLayer*>(m_level) != base) return;
     if (m_platformer || m_resetting ||
         m_phase != Phase::Recording || !m_started || m_attemptDone) return;
-    if (MacroPlayback::playing()) return;
     scanClicks(m_level);
 }
 

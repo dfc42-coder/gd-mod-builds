@@ -1148,9 +1148,13 @@ bool Controller::scanClick(PlayLayer* layer, ClickJob& job) {
         if (m_scanNextInputFrame > 0) checkUntil = std::max(checkUntil, m_scanNextInputFrame);
         auto noClick = runPath(layer, job, ScanAxis::Press, 0, true, checkUntil, false);
         if (noClick.started && !noClick.died && noClick.resolveFrame >= checkUntil) {
-            if (noClick.resolveFrame == baseline.resolveFrame) {
-                const float dx = std::abs(noClick.finalPosition.x - baseline.finalPosition.x);
-                const float dy = std::abs(noClick.finalPosition.y - baseline.finalPosition.y);
+            PathState baselineAtCheck = baseline;
+            if (baseline.resolveFrame != checkUntil || m_scanNextInputFrame > baseline.resolveFrame) {
+                baselineAtCheck = runPath(layer, job, ScanAxis::Press, 0, false, checkUntil, false);
+            }
+            if (!baselineAtCheck.died && baselineAtCheck.resolveFrame >= checkUntil) {
+                const float dx = std::abs(noClick.finalPosition.x - baselineAtCheck.finalPosition.x);
+                const float dy = std::abs(noClick.finalPosition.y - baselineAtCheck.finalPosition.y);
                 if (dx < 0.5f && dy < 0.5f) skipped = true;
             }
         }
