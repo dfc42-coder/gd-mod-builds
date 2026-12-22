@@ -9,9 +9,9 @@
 using namespace geode::prelude;
 
 namespace MacroRecorder {
+bool saveDefault(std::string* error);
 namespace {
 bool g_recording = false;
-bool saveDefault(std::string* error);
 std::vector<MacroInput> g_inputs;
 }
 
