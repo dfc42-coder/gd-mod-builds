@@ -48,6 +48,7 @@ public:
     bool isProbe(PlayerObject* player) const;
     bool probing() const;
     bool allowMacroPlayback(PlayLayer* layer) const;
+    void setReplayingInput(bool value) { m_replayingInput = value; }
     void clearProbeHit();
     bool hideGround(GJGroundLayer* ground) const;
     GJGroundLayer* probeG1() const;

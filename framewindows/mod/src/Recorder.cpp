@@ -27,8 +27,8 @@ void stop() {
                          NotificationIcon::Success, 2.0f)->show();
 }
 void onReset() {
+    // Preserve recorded inputs across resets/deaths; only start() clears them.
     if (!g_recording) return;
-    g_inputs.clear();
 }
 bool recording() { return g_recording; }
 bool hasRecording() { return !g_inputs.empty(); }

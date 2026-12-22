@@ -1090,7 +1090,8 @@ protected:
             closeAndResume();
         } else {
             MacroRecorder::stop();
-            geode::queueInMainThread([t, on] { if (t) t->toggle(on); });
+            geode::Ref<CCMenuItemToggler> ref = t;
+            geode::queueInMainThread([ref, on] { if (ref) ref->toggle(on); });
             updateMacroActionsLabel();
         }
     }
@@ -1105,7 +1106,8 @@ protected:
                 std::string err;
                 if (!MacroPlayback::loadLatest(&err)) {
                     Notification::create("Load a macro first: " + err, NotificationIcon::Warning, 2.2f)->show();
-                    geode::queueInMainThread([t] { if (t) t->toggle(false); });
+                    geode::Ref<CCMenuItemToggler> ref = t;
+                    geode::queueInMainThread([ref] { if (ref) ref->toggle(false); });
                     return;
                 }
             }
@@ -1113,7 +1115,8 @@ protected:
             MacroPlayback::start();
         } else {
             MacroPlayback::stop();
-            geode::queueInMainThread([t] { if (t) t->toggle(false); });
+            geode::Ref<CCMenuItemToggler> ref = t;
+            geode::queueInMainThread([ref] { if (ref) ref->toggle(false); });
         }
         updateMacroActionsLabel();
     }
@@ -1131,7 +1134,8 @@ protected:
             c.startPreview();
         } else {
             c.stopPreview();
-            geode::queueInMainThread([t] { if (t) t->toggle(false); });
+            geode::Ref<CCMenuItemToggler> ref = t;
+            geode::queueInMainThread([ref] { if (ref) ref->toggle(false); });
         }
     }
     void onSavePanel(CCObject*) {

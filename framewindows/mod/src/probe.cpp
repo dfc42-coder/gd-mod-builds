@@ -544,8 +544,17 @@ PathState Controller::runPath(
                 if (et <= consumed + 1e-9) nextAt = consumed;
                 else if (et < 1.0 - 1e-9) nextAt = et;
             }
+            const bool canSplit =
+                probe->m_isOnGround ||
+                probe->m_isDashing ||
+                probe->m_isDart || probe->m_isBird || probe->m_isShip || probe->m_isSwing ||
+                (probe->m_touchingRings && probe->m_touchingRings->count() > 0) ||
+                (probe->m_isRobot && playbackIndex < playback.size() && !playback[playbackIndex].down);
+            if (!canSplit && nextAt < 1.0 - 1e-9) {
+                nextAt = 1.0;
+            }
             if (nextAt > consumed + 1e-9) {
-                probeSubStep(nextAt - consumed);
+                probeSubStep(std::max(1e-5, nextAt - consumed));
                 consumed = nextAt;
             }
             while (playbackIndex < playback.size() &&
@@ -781,6 +790,9 @@ bool Controller::pathValid(
         : baseline.deathFrame;
 
     if (!candidate.died) {
+        if (m_scanNextInputFrame > 0 && candidate.resolveFrame < m_scanNextInputFrame) {
+            return false;
+        }
         return candidate.survivedHorizon || candidate.resolveFrame >= sameEnd;
     }
     if (!baseline.died) return false;
@@ -1136,9 +1148,11 @@ bool Controller::scanClick(PlayLayer* layer, ClickJob& job) {
         if (m_scanNextInputFrame > 0) checkUntil = std::max(checkUntil, m_scanNextInputFrame);
         auto noClick = runPath(layer, job, ScanAxis::Press, 0, true, checkUntil, false);
         if (noClick.started && !noClick.died && noClick.resolveFrame >= checkUntil) {
-            const float dx = std::abs(noClick.finalPosition.x - baseline.finalPosition.x);
-            const float dy = std::abs(noClick.finalPosition.y - baseline.finalPosition.y);
-            if (dx < 0.5f && dy < 0.5f) skipped = true;
+            if (noClick.resolveFrame == baseline.resolveFrame) {
+                const float dx = std::abs(noClick.finalPosition.x - baseline.finalPosition.x);
+                const float dy = std::abs(noClick.finalPosition.y - baseline.finalPosition.y);
+                if (dx < 0.5f && dy < 0.5f) skipped = true;
+            }
         }
     }
 

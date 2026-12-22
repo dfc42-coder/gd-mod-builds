@@ -882,6 +882,7 @@ void tick(GJBaseGameLayer* base) {
     if (!pl || pl != PlayLayer::get()) return;
     auto& controller = frame_windows::Controller::get();
     if (!controller.allowMacroPlayback(pl)) return;
+    if (pl->m_levelEndAnimationStarted) return;
     if (pl->m_player1 && pl->m_player1->m_isDead) {
         g_state.playing = false;
         Notification::create("Macro stopped: player died", NotificationIcon::Warning, 2.0f)->show();
@@ -892,9 +893,13 @@ void tick(GJBaseGameLayer* base) {
         g_state.index = 0;
     }
     g_state.lastFrame = cur;
+    const bool flipP2 = GameManager::sharedState() && GameManager::sharedState()->getGameVariable("0010");
     while (g_state.index < g_state.inputs.size() && g_state.inputs[g_state.index].frame <= cur) {
         auto const& in = g_state.inputs[g_state.index++];
-        pl->handleButton(in.down, in.button, !in.player2);
+        const bool isP1 = !(in.player2 ^ flipP2);
+        controller.setReplayingInput(true);
+        pl->handleButton(in.down, in.button, isP1);
+        controller.setReplayingInput(false);
     }
     if (g_state.index >= g_state.inputs.size()) {
         g_state.playing = false;

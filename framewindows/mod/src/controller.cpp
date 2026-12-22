@@ -473,7 +473,6 @@ void Controller::afterJump(
     m_sendingJump = false;
 
     if (!player || !m_level || m_replayingInput || m_platformer) return;
-    if (m_phase != Phase::Recording || m_attemptDone || !m_started) return;
 
     bool isPlayer1 = false;
     if (player == m_level->m_player1) {
@@ -484,7 +483,12 @@ void Controller::afterJump(
         return;
     }
 
-    const auto atFrame = frame(m_level);
+    const auto atFrame = rawFrame(m_level);
+    if (MacroRecorder::recording()) {
+        MacroRecorder::record(static_cast<int>(atFrame) + 1, down, static_cast<int>(button), !isPlayer1);
+    }
+
+    if (m_phase != Phase::Recording || m_attemptDone || !m_started) return;
 
     InputEvent event;
     event.frame = atFrame;
@@ -493,7 +497,6 @@ void Controller::afterJump(
     event.player2 = !isPlayer1;
     event.order = m_orderCounter++;
     m_events.push_back(event);
-    MacroRecorder::record(static_cast<int>(atFrame), down, static_cast<int>(button), !isPlayer1);
 
     if (button == PlayerButton::Jump && down) {
         ClickJob job;
@@ -924,6 +927,7 @@ void Controller::afterUpdate(GJBaseGameLayer* base) {
     if (static_cast<GJBaseGameLayer*>(m_level) != base) return;
     if (m_platformer || m_resetting ||
         m_phase != Phase::Recording || !m_started || m_attemptDone) return;
+    if (MacroPlayback::playing()) return;
     scanClicks(m_level);
 }
 
