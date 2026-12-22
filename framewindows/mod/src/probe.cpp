@@ -89,6 +89,8 @@ void Controller::dropProbe() {
     m_probePlayer = nullptr;
     m_ring = nullptr;
     m_portals.clear();
+    auto* probeLayer = m_probeLayer;
+    m_probeLayer = nullptr;
     stopTrail(m_probeP1);
     stopTrail(m_probeP2);
     m_probeP1 = nullptr;
@@ -97,9 +99,11 @@ void Controller::dropProbe() {
     m_probeG2 = nullptr;
     m_ground1 = nullptr;
     m_ground2 = nullptr;
-    if (m_probeLayer) {
-        m_probeLayer->removeFromParentAndCleanup(true);
-        m_probeLayer = nullptr;
+    if (probeLayer) {
+        if (probeLayer->getParent()) {
+            probeLayer->removeFromParentAndCleanup(false);
+        }
+        probeLayer->release();
     }
     clearHist();
     m_lastHistFrame = {-1, -1};
@@ -110,6 +114,7 @@ void Controller::setupProbe(PlayLayer* layer) {
     dropProbe();
     m_probeLayer = CCLayer::create();
     if (!m_probeLayer) return;
+    m_probeLayer->retain();
     m_probeLayer->setVisible(false);
     m_probeLayer->setID("frame-windows-realtime-scratch"_spr);
     layer->m_objectLayer->addChild(m_probeLayer, -1000000);
