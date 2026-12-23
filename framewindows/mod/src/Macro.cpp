@@ -43,6 +43,8 @@ struct PlaybackState {
     int autoFixDelay = 0;
     bool autoFixPending = false;
     int currentOffset = 0;
+    RunVerdict verdict = RunVerdict::None;
+    int verdictFrameValue = -1;
     std::string name;
     std::string format;
     std::filesystem::path path;
@@ -943,6 +945,8 @@ bool shouldAutoAlign() {
 }
 
 bool hasMacro() { return g_state.loaded; }
+RunVerdict runVerdict() { return g_state.verdict; }
+int verdictFrame() { return g_state.verdictFrameValue; }
 std::string macroName() { return g_state.name; }
 std::filesystem::path macroPath() { return g_state.path; }
 std::vector<MacroInput> inputsSnapshot() { return g_state.inputs; }
@@ -952,6 +956,7 @@ bool activeAttempt() { return g_state.loaded && (g_state.playing || g_state.atte
 
 void stop() {
     g_state.attemptActive = false;
+    if (g_state.verdict == RunVerdict::Running) g_state.verdict = RunVerdict::None;
     if (!g_state.playing) return;
     g_state.playing = false;
     g_state.index = 0;
@@ -997,6 +1002,8 @@ void start() {
     frame_windows::Controller::get().prepareMacroPlayback(pl);
     g_state.playing = true;
     g_state.attemptActive = true;
+    g_state.verdict = RunVerdict::Running;
+    g_state.verdictFrameValue = -1;
 
     auto* scene = CCDirector::get()->getRunningScene();
     if (scene) {
@@ -1067,15 +1074,22 @@ void tick(GJBaseGameLayer* base) {
             g_state.autoFixPending = true;
             g_state.autoFixDelay = 5;
         }
+        const int frameNow = physicsFrame(pl);
         if (died) {
-            Notification::create(fmt::format("Playback failed: died after {}/{} inputs ({} late)", processed, total, g_state.lateInputs),
-                                 NotificationIcon::Warning, 2.5f)->show();
+            g_state.verdict = RunVerdict::DiedAtFrame;
+            g_state.verdictFrameValue = frameNow;
+            Notification::create(fmt::format("Playback verdict: DIED_AT_FRAME_{} ({}/{} inputs, {} late)", frameNow, processed, total, g_state.lateInputs),
+                                 NotificationIcon::Warning, 2.8f)->show();
         } else if (incomplete) {
-            Notification::create(fmt::format("Playback warning: level ended before all inputs ({}/{})", processed, total),
-                                 NotificationIcon::Warning, 2.5f)->show();
+            g_state.verdict = RunVerdict::NeverReachedEnd;
+            g_state.verdictFrameValue = frameNow;
+            Notification::create(fmt::format("Playback verdict: NEVER_REACHED_END ({}/{} inputs)", processed, total),
+                                 NotificationIcon::Warning, 2.8f)->show();
         } else {
-            Notification::create(fmt::format("Playback verified: level complete, {}/{} inputs", processed, total),
-                                 NotificationIcon::Success, 2.0f)->show();
+            g_state.verdict = RunVerdict::OK;
+            g_state.verdictFrameValue = frameNow;
+            Notification::create(fmt::format("Playback verdict: OK ({}/{} inputs)", processed, total),
+                                 NotificationIcon::Success, 2.5f)->show();
         }
         return;
     }
@@ -1138,9 +1152,10 @@ void tick(GJBaseGameLayer* base) {
             if (isAutoMacroFile()) {
                 Mod::get()->setSavedValue<int>("auto-macro-offset", g_state.autoOffset);
             }
-            Notification::create(fmt::format("Playback verified: {}/{} inputs on time; counting live windows (align {:+d})",
+            // Verdict remains RUNNING until the real level-end animation/complete fires.
+            Notification::create(fmt::format("Playback inputs finished: {}/{} on time (align {:+d}); awaiting level end verdict...",
                                  g_state.index, g_state.inputs.size(), g_state.autoOffset),
-                                 NotificationIcon::Success, 2.0f)->show();
+                                 NotificationIcon::Info, 2.2f)->show();
         }
     }
 }

@@ -1835,26 +1835,16 @@ protected:
     void onNanDivPlus(CCObject*) { nanAdjust("cbf-substep-divider", 1, 1, 60); }
     void buildMoreNanSettingsPage() {
         pageLabelRow("Subpixel Aids - More Settings", {19.f, 81.f}, 0.29f);
-        pageToggle("nan-dot-boxes", "Enable Dot Boxes:", {19.f, 62.f}, {230.f, 62.f});
-        pageToggle("nan-record-positions", "Record Playback Positions:", {19.f, 45.f}, {230.f, 45.f});
-        pageLabelRow(fmt::format("Beginning Frame N: {}", nanGet("nan-input-began", 0)).c_str(), {19.f, 28.f}, 0.26f);
-        pageButton("-", {196.f, 28.f}, menu_selector(FrameWindowsPopup::onNanBeganMinus), 0.24f);
-        pageButton("+", {232.f, 28.f}, menu_selector(FrameWindowsPopup::onNanBeganPlus), 0.24f);
-        pageLabelRow(fmt::format("Ending Frame M: {}", nanGet("nan-input-ended", 0)).c_str(), {19.f, 11.f}, 0.26f);
-        pageButton("-", {196.f, 11.f}, menu_selector(FrameWindowsPopup::onNanEndedMinus), 0.24f);
-        pageButton("+", {232.f, 11.f}, menu_selector(FrameWindowsPopup::onNanEndedPlus), 0.24f);
-        pageToggle("nan-log-positions", "Log Recorded Positions:", {19.f, -6.f}, {230.f, -6.f});
-        pageToggle("nan-force-cursor", "Force Cursor On Open:", {19.f, -23.f}, {230.f, -23.f});
-        pageToggle("nan-pause-button", "Button On Pause Menu:", {19.f, -40.f}, {230.f, -40.f});
-        pageToggle("nan-pause-on-open", "Pause On Open:", {19.f, -57.f}, {230.f, -57.f});
-        pageToggle("nan-hide-labels-render", "Hide Labels On Render:", {19.f, -74.f}, {230.f, -74.f});
-        pageToggle("nan-hide-playing", "Hide Playing Label:", {19.f, -91.f}, {230.f, -91.f});
-        pageToggle("nan-hide-recording", "Hide Recording Label:", {19.f, -108.f}, {230.f, -108.f});
-        // CBF + substep divider controls on right sub-column area stay compact
-        pageToggle("cbf-mode", "CBF:", {156.f, 78.f}, {238.f, 78.f});
-        pageLabelRow(fmt::format("Substep Divider: {}", nanGet("cbf-substep-divider", 10)).c_str(), {156.f, 61.f}, 0.22f);
-        pageButton("-", {176.f, 46.f}, menu_selector(FrameWindowsPopup::onNanDivMinus), 0.24f);
-        pageButton("+", {214.f, 46.f}, menu_selector(FrameWindowsPopup::onNanDivPlus), 0.24f);
+        pageToggle("nan-pause-button", "Button On Pause Menu:", {19.f, 58.f}, {230.f, 58.f});
+        pageToggle("nan-pause-on-open", "Pause On Open:", {19.f, 40.f}, {230.f, 40.f});
+        pageToggle("nan-hide-playing", "Hide Playing Label:", {19.f, 22.f}, {230.f, 22.f});
+        pageToggle("nan-hide-recording", "Hide Recording Label:", {19.f, 4.f}, {230.f, 4.f});
+        pageToggle("cbf-mode", "CBF:", {19.f, -14.f}, {230.f, -14.f});
+        pageLabelRow(fmt::format("Substep Divider: {}", nanGet("cbf-substep-divider", 10)).c_str(), {19.f, -34.f}, 0.25f);
+        pageButton("-", {196.f, -34.f}, menu_selector(FrameWindowsPopup::onNanDivMinus), 0.24f);
+        pageButton("+", {232.f, -34.f}, menu_selector(FrameWindowsPopup::onNanDivPlus), 0.24f);
+        pageLabelRow("Deferred settings hidden until wired:", {19.f, -62.f}, 0.23f);
+        pageLabelRow("Dot boxes, playback positions, cursor, render labels", {19.f, -78.f}, 0.21f);
     }
 
     void buildPage() {

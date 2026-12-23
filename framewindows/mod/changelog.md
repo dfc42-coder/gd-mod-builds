@@ -1,2 +1,2 @@
-# 3.47.0
-- Applied Gemini audit fixes: gd-sim movable objects copy-safe indices (no dangling pointers), empty sections guard, runFrame section pointer comparisons/bounds fixed, Move trigger dx/dy no 30x scaling, optimized trigger activation caching, AutoPath thread guard/time+iteration caps/stop checks; recorder captures releases/buffered inputs before phase/started gate; auto-align won't retrigger after level end; includes v3.46 UI wiring.
+# 3.48.0
+- Consolidation pass (Gemini plan): explicit playback verdicts (OK, DIED_AT_FRAME_X, NEVER_REACHED_END) in MacroPlayback; inputs-finished now waits for real level end before OK; autosave remains complete-only. Wired nan-hide-recording notification suppression, hid deferred UI-only settings from More Settings page keeping pause button/pause-on-open/hide playing/hide recording/CBF/substep divider. Includes v3.47 gd-sim/recorder/audit fixes.

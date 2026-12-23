@@ -14,6 +14,7 @@ struct MacroInput {
 };
 
 namespace MacroPlayback {
+    enum class RunVerdict { None, Running, OK, DiedAtFrame, NeverReachedEnd };
     bool loadFile(std::filesystem::path const& path, std::string* error = nullptr);
     bool loadLatest(std::string* error = nullptr);
     bool hasMacro();
@@ -29,6 +30,8 @@ namespace MacroPlayback {
     void maybeAutoNormalize(std::vector<frame_windows::WindowResult> const& results);
     void resetAutoAlignment();
     bool shouldAutoAlign();
+    RunVerdict runVerdict();
+    int verdictFrame();
     bool applyInputs(std::vector<MacroInput> const& inputs, std::string* error = nullptr);
     bool mergeFileInto(std::vector<MacroInput>& base, std::filesystem::path const& path, std::string* error = nullptr);
     std::vector<std::filesystem::path> findMacroFiles();

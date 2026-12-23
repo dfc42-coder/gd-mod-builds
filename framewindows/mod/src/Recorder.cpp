@@ -19,7 +19,9 @@ void reset() { g_inputs.clear(); }
 void start() {
     g_inputs.clear();
     g_recording = true;
-    Notification::create("Macro recording started", NotificationIcon::Info, 1.5f)->show();
+    bool hide = false;
+    try { hide = Mod::get()->getSettingValue<bool>("nan-hide-recording"); } catch (...) {}
+    if (!hide) Notification::create("Macro recording started", NotificationIcon::Info, 1.5f)->show();
 }
 void stop() {
     if (!g_recording) return;
