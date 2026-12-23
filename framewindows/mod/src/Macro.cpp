@@ -940,9 +940,13 @@ void start() {
     }
     g_state.index = 0;
     g_state.lastFrame = -1;
+    g_state.playing = false;
+    g_state.attemptActive = false;
+    // Prepare controller state before marking playing, so clearing a stale
+    // controller/layer cannot call MacroPlayback::stop() and cancel this start.
+    frame_windows::Controller::get().prepareMacroPlayback(pl);
     g_state.playing = true;
     g_state.attemptActive = true;
-    frame_windows::Controller::get().prepareMacroPlayback(pl);
 
     auto* scene = CCDirector::get()->getRunningScene();
     if (scene) {
