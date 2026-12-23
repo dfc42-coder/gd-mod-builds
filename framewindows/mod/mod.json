@@ -8,7 +8,7 @@
 	},
 	"id": "window.counter",
 	"name": "Window Counter",
-	"version": "v3.27.0",
+	"version": "v3.28.0",
 	"developer": "Lasokar",
 	"description": "Real-engine frame window counter with xDBot-style UI, auto-play of newest macro, NaN GD default rows/colors, skip-useless clicks, playback preview of counted windows (no video), Jade preset, broad macro imports incl .wav/.scbf1, recorder/auto path, CBF fractional windows, edge validation/alignment, NaNDL L* HUD, custom rows/sounds/shapes, share package, intro card, timeline, sessions, NaNDL/FWC/SCBF export, manual editor.",
 	"tags": [

@@ -844,43 +844,49 @@ bool loadLatest(std::string* error) {
             }
         }
     }
-    // 3) Our recorder/import macros (no level metadata in JSON/txt).
+    // 3) Our recorder/import macros. Prefer JSON whose saved "level" matches
+    // the current level when present; metadata-less imports are allowed.
+    std::string wantName = curLevel ? curLevel->m_levelName : std::string();
     for (auto const& p : files) {
         auto ps = p.string();
-        if (lowExt2(p) == ".json" && ps.find("imports") != std::string::npos) {
-            if (loadFile(p, error)) return true;
+        if (lowExt2(p) != ".json" || ps.find("imports") == std::string::npos) continue;
+        if (!wantName.empty()) {
+            try {
+                std::ifstream f(p);
+                std::stringstream buf; buf << f.rdbuf();
+                auto parsed = matjson::parse(buf.str());
+                if (parsed.isOk()) {
+                    auto root = parsed.unwrap();
+                    if (root.isObject() && root.contains("level") && root["level"].isString()) {
+                        auto lv = root["level"].asString().unwrapOr("");
+                        if (!lv.empty() && lv != wantName) continue;
+                    }
+                }
+            } catch (...) {}
+        }
+        if (loadFile(p, error)) return true;
+    }
+    // 4) Other text/binary formats only when filename clearly names this level
+    // (prevents auto-playing an unrelated macro and dying instantly).
+    if (!wantName.empty()) {
+        auto lowWant = wantName;
+        std::transform(lowWant.begin(), lowWant.end(), lowWant.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+        for (auto const& p : files) {
+            auto e = lowExt2(p);
+            if (e == ".gdr2" || e == ".json") continue;
+            std::string stem = p.stem().string();
+            std::transform(stem.begin(), stem.end(), stem.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+            if (stem.find(lowWant) == std::string::npos && lowWant.find(stem) == std::string::npos) continue;
+            if (e == ".gdr" || e == ".slc" || e == ".slc2" || e == ".slc3" || e == ".cml" || e == ".txt" || e == ".scbf1") {
+                if (loadFile(p, error)) return true;
+            }
         }
     }
-    // Prefer Pathfinder's latest.gdr2 specifically, then other latest.gdr2.
+    // 5) Last-resort JSON import without metadata.
     for (auto const& p : files) {
-        auto ps = p.string();
-        if (p.filename().string() == "latest.gdr2" &&
-            (ps.find("pathfinder") != std::string::npos || ps.find("camila314") != std::string::npos)) {
+        if (lowExt2(p) == ".json") {
             if (loadFile(p, error)) return true;
         }
-    }
-    for (auto const& p : files) {
-        if (p.filename().string() == "latest.gdr2") {
-            if (loadFile(p, error)) return true;
-        }
-    }
-    // Then real replay/macro files (binary/text) before JSON imports.
-    auto lowExt = [](std::filesystem::path const& p) {
-        auto e = p.extension().string();
-        std::transform(e.begin(), e.end(), e.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
-        return e;
-    };
-    for (auto const& p : files) {
-        auto e = lowExt(p);
-        if (e == ".gdr2" || e == ".slc" || e == ".slc2" || e == ".slc3" || e == ".cml" || e == ".txt" || e == ".scbf1") {
-            if (loadFile(p, error)) return true;
-        }
-    }
-    for (auto const& p : files) {
-        if (lowExt(p) == ".gdr" && loadFile(p, error)) return true;
-    }
-    for (auto const& p : files) {
-        if (lowExt(p) == ".json" && loadFile(p, error)) return true;
     }
     if (error) *error = "No valid macro found";
     return false;

@@ -95,9 +95,17 @@ bool save(std::filesystem::path const& path, std::string* error) {
                 {"player2", in.player2},
             }));
         }
+        std::string levelName;
+        int levelId = 0;
+        if (auto* pl = PlayLayer::get(); pl && pl->m_level) {
+            levelName = pl->m_level->m_levelName;
+            levelId = pl->m_level->m_levelID;
+        }
         auto root = matjson::makeObject({
             {"format", "window-counter-macro"},
             {"version", 1},
+            {"level", levelName},
+            {"levelId", levelId},
             {"count", static_cast<int>(g_inputs.size())},
             {"inputs", arr},
         });

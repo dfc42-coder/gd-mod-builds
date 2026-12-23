@@ -702,6 +702,7 @@ class $modify(FrameWindowsPlayLayer, PlayLayer) {
         if (this != PlayLayer::get()) return;
         if (!Mod::get()->getSettingValue<bool>("auto-macro")) return;
         if (!MacroPlayback::playing()) {
+            Notification::create("Detecting macro for this level...", NotificationIcon::Info, 1.2f)->show();
             std::string err;
             if (!MacroPlayback::loadLatest(&err)) {
                 Notification::create("Auto macro: " + err, NotificationIcon::Warning, 2.5f)->show();
