@@ -13,11 +13,12 @@ bool saveDefault(std::string* error);
 namespace {
 bool g_recording = false;
 std::vector<MacroInput> g_inputs;
+std::vector<MacroFrameFix> g_fixes;
 }
 
-void reset() { g_inputs.clear(); }
+void reset() { g_inputs.clear(); g_fixes.clear(); }
 void start() {
-    g_inputs.clear();
+    g_inputs.clear(); g_fixes.clear();
     g_recording = true;
     bool hide = false;
     try { hide = Mod::get()->getSettingValue<bool>("nan-hide-recording"); } catch (...) {}
@@ -47,6 +48,7 @@ void onReset() {
         Notification::create("Recording restarted from start (new attempt)", NotificationIcon::Info, 1.5f)->show();
     }
     g_inputs.clear();
+    g_fixes.clear();
 }
 
 void onPracticeReset(int frame) {
@@ -57,11 +59,15 @@ void onPracticeReset(int frame) {
     const std::size_t before = g_inputs.size();
     if (cut <= 1) {
         g_inputs.clear();
+        g_fixes.clear();
         return;
     }
     g_inputs.erase(std::remove_if(g_inputs.begin(), g_inputs.end(), [cut](MacroInput const& in) {
         return in.frame >= cut;
     }), g_inputs.end());
+    g_fixes.erase(std::remove_if(g_fixes.begin(), g_fixes.end(), [cut](MacroFrameFix const& fx) {
+        return fx.frame >= cut;
+    }), g_fixes.end());
     std::stable_sort(g_inputs.begin(), g_inputs.end(), [](MacroInput const& a, MacroInput const& b) {
         return a.frame < b.frame;
     });
@@ -107,6 +113,21 @@ void record(int frame, bool down, int button, bool player2) {
     in.player2 = player2;
     g_inputs.push_back(in);
 }
+void recordFrameFix(int frame, PlayerObject* p1, PlayerObject* p2) {
+    if (!g_recording || !p1) return;
+    MacroFrameFix fx;
+    fx.frame = std::max(0, frame);
+    auto pos1 = p1->getPosition();
+    fx.p1x = pos1.x; fx.p1y = pos1.y; fx.p1vy = p1->m_yVelocity;
+    if (p2) {
+        auto pos2 = p2->getPosition();
+        fx.p2x = pos2.x; fx.p2y = pos2.y; fx.p2vy = p2->m_yVelocity;
+    }
+    if (!g_fixes.empty() && g_fixes.back().frame == fx.frame) g_fixes.back() = fx;
+    else g_fixes.push_back(fx);
+}
+std::vector<MacroFrameFix> const& fixes() { return g_fixes; }
+void setFixes(std::vector<MacroFrameFix> const& fixes) { g_fixes = fixes; }
 std::size_t count() { return g_inputs.size(); }
 std::vector<MacroInput> const& inputs() { return g_inputs; }
 
@@ -146,6 +167,14 @@ bool save(std::filesystem::path const& path, std::string* error) {
             levelName = pl->m_level->m_levelName;
             levelId = pl->m_level->m_levelID;
         }
+        auto fixesArr = matjson::Value::array();
+        for (auto const& fx : g_fixes) {
+            fixesArr.push(matjson::makeObject({
+                {"frame", fx.frame},
+                {"p1x", fx.p1x}, {"p1y", fx.p1y}, {"p1vy", fx.p1vy},
+                {"p2x", fx.p2x}, {"p2y", fx.p2y}, {"p2vy", fx.p2vy},
+            }));
+        }
         auto root = matjson::makeObject({
             {"format", "window-counter-macro"},
             {"version", 1},
@@ -153,6 +182,7 @@ bool save(std::filesystem::path const& path, std::string* error) {
             {"levelId", levelId},
             {"count", static_cast<int>(g_inputs.size())},
             {"inputs", arr},
+            {"frameFixes", fixesArr},
         });
         std::ofstream f(path, std::ios::binary);
         if (!f) { if (error) *error = "Cannot open json"; return false; }
@@ -175,9 +205,7 @@ bool saveDefault(std::string* error) {
     gdrPath.replace_extension(".gdr2");
     if (ok) {
         std::string gerr;
-        if (MacroPlayback::saveGdr2(g_inputs, gdrPath, &gerr)) {
-            path = gdrPath;
-        }
+        (void)MacroPlayback::saveGdr2(g_inputs, gdrPath, &gerr);
     }
     if (ok) {
         std::string err;

@@ -14,6 +14,9 @@ namespace MacroRecorder {
     bool recording();
     bool hasRecording();
     void record(int frame, bool down, int button, bool player2);
+    void recordFrameFix(int frame, PlayerObject* p1, PlayerObject* p2);
+    std::vector<MacroFrameFix> const& fixes();
+    void setFixes(std::vector<MacroFrameFix> const& fixes);
     std::size_t count();
     std::vector<MacroInput> const& inputs();
     bool save(std::filesystem::path const& path, std::string* error = nullptr);

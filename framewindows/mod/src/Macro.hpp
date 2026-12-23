@@ -6,6 +6,12 @@
 
 namespace frame_windows { struct WindowResult; }
 
+struct MacroFrameFix {
+    int frame = 0;
+    float p1x = 0.f, p1y = 0.f, p1vy = 0.f;
+    float p2x = 0.f, p2y = 0.f, p2vy = 0.f;
+};
+
 struct MacroInput {
     int frame = 0;
     int button = 1;
@@ -37,4 +43,5 @@ namespace MacroPlayback {
     bool mergeFileInto(std::vector<MacroInput>& base, std::filesystem::path const& path, std::string* error = nullptr);
     std::vector<std::filesystem::path> findMacroFiles();
     std::vector<MacroInput> inputsSnapshot();
+    std::vector<MacroFrameFix> frameFixesSnapshot();
 }

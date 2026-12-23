@@ -32,6 +32,8 @@ struct PlaybackState {
     bool loaded = false;
     bool playing = false;
     bool attemptActive = false;
+    std::vector<MacroFrameFix> frameFixes;
+    std::size_t frameFixIndex = 0;
     int lateInputs = 0;
     int totalInputs = 0;
     bool tickLogged = false;
@@ -595,6 +597,8 @@ std::vector<std::filesystem::path> findMacroFiles() {
 
 bool loadFile(std::filesystem::path const& path, std::string* error) {
     try {
+        g_state.frameFixes.clear();
+        g_state.frameFixIndex = 0;
         std::vector<MacroInput> inputs;
         auto ext = lowerExt(path);
         std::string format = ext;
@@ -670,6 +674,20 @@ bool loadFile(std::filesystem::path const& path, std::string* error) {
                 format = "nandl-json";
             }
             if (!parsedAny) { if (error) *error = "JSON has no inputs/frameWindows array"; return false; }
+            if (root.isObject() && root.contains("frameFixes") && root["frameFixes"].isArray()) {
+                for (auto const& item : root["frameFixes"].asArray().unwrap()) {
+                    if (!item.isObject()) continue;
+                    MacroFrameFix fx;
+                    fx.frame = item.contains("frame") ? item["frame"].asInt().unwrapOr(0) : 0;
+                    fx.p1x = item.contains("p1x") ? static_cast<float>(item["p1x"].asDouble().unwrapOr(0.0)) : 0.f;
+                    fx.p1y = item.contains("p1y") ? static_cast<float>(item["p1y"].asDouble().unwrapOr(0.0)) : 0.f;
+                    fx.p1vy = item.contains("p1vy") ? static_cast<float>(item["p1vy"].asDouble().unwrapOr(0.0)) : 0.f;
+                    fx.p2x = item.contains("p2x") ? static_cast<float>(item["p2x"].asDouble().unwrapOr(0.0)) : 0.f;
+                    fx.p2y = item.contains("p2y") ? static_cast<float>(item["p2y"].asDouble().unwrapOr(0.0)) : 0.f;
+                    fx.p2vy = item.contains("p2vy") ? static_cast<float>(item["p2vy"].asDouble().unwrapOr(0.0)) : 0.f;
+                    g_state.frameFixes.push_back(fx);
+                }
+            }
             normalizeInputs(inputs);
         } else if (ext == ".cml") {
             double fps = 240.0;
@@ -798,6 +816,7 @@ bool loadFile(std::filesystem::path const& path, std::string* error) {
             return false;
         }
         g_state.inputs = std::move(inputs);
+        g_state.frameFixIndex = 0;
         g_state.name = path.filename().string();
         g_state.format = format;
         g_state.path = path;
@@ -959,6 +978,7 @@ int verdictFrame() { return g_state.verdictFrameValue; }
 std::string macroName() { return g_state.name; }
 std::filesystem::path macroPath() { return g_state.path; }
 std::vector<MacroInput> inputsSnapshot() { return g_state.inputs; }
+std::vector<MacroFrameFix> frameFixesSnapshot() { return g_state.frameFixes; }
 std::size_t macroCount() { return g_state.inputs.size(); }
 bool playing() { return g_state.playing; }
 bool activeAttempt() { return g_state.loaded && (g_state.playing || g_state.attemptActive); }
@@ -992,6 +1012,7 @@ void start() {
     g_state.lastFrame = -1;
     g_state.lateInputs = 0;
     g_state.totalInputs = static_cast<int>(g_state.inputs.size());
+    g_state.frameFixIndex = 0;
     g_state.tickLogged = false;
     g_state.blockedLogged = false;
     g_state.inputLogged = false;
@@ -1120,8 +1141,23 @@ void tick(GJBaseGameLayer* base) {
     if (cur < g_state.lastFrame) {
         g_state.index = 0;
         g_state.lateInputs = 0;
+        g_state.frameFixIndex = 0;
     }
     g_state.lastFrame = cur;
+    bool useVelFix = false;
+    try { useVelFix = Mod::get()->getSettingValue<bool>("frame-fix-velocity"); } catch (...) {}
+    while (g_state.frameFixIndex < g_state.frameFixes.size() &&
+           g_state.frameFixes[g_state.frameFixIndex].frame <= cur) {
+        auto const& fx = g_state.frameFixes[g_state.frameFixIndex++];
+        if (pl->m_player1) {
+            pl->m_player1->setPosition({fx.p1x, fx.p1y});
+            if (useVelFix) pl->m_player1->m_yVelocity = fx.p1vy;
+        }
+        if (pl->m_player2) {
+            pl->m_player2->setPosition({fx.p2x, fx.p2y});
+            if (useVelFix) pl->m_player2->m_yVelocity = fx.p2vy;
+        }
+    }
     int frameOffset = 0;
     try {
         frameOffset = std::stoi(Mod::get()->getSettingValue<std::string>("macro-frame-offset"));
@@ -1224,6 +1260,14 @@ bool applyInputs(std::vector<MacroInput> const& newInputs, std::string* error) {
             {"frame", in.frame}, {"down", in.down}, {"button", in.button}, {"player2", in.player2},
         }));
     }
+    auto fixesArr = matjson::Value::array();
+    for (auto const& fx : g_state.frameFixes) {
+        fixesArr.push(matjson::makeObject({
+            {"frame", fx.frame},
+            {"p1x", fx.p1x}, {"p1y", fx.p1y}, {"p1vy", fx.p1vy},
+            {"p2x", fx.p2x}, {"p2y", fx.p2y}, {"p2vy", fx.p2vy},
+        }));
+    }
     auto root = matjson::makeObject({
         {"format", "window-counter-macro"},
         {"version", 1},
@@ -1231,6 +1275,7 @@ bool applyInputs(std::vector<MacroInput> const& newInputs, std::string* error) {
         {"levelId", levelId},
         {"count", static_cast<int>(inputs.size())},
         {"inputs", arr},
+        {"frameFixes", fixesArr},
     });
     auto saveDir = toStdPath(Mod::get()->getSaveDir());
     auto target = g_state.path;

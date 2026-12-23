@@ -903,6 +903,12 @@ void Controller::afterTick(PlayLayer* layer) {
         m_started = true;
         startClock(layer);
     }
+    if (MacroRecorder::recording() && !m_macroPlayingInput && m_started && !m_attemptDone && !m_probing && !m_batching) {
+        int offset = 0;
+        try { offset = std::stoi(Mod::get()->getSettingValue<std::string>("macro-frame-offset")); } catch (...) {}
+        int off = std::clamp(offset, -1, 1);
+        MacroRecorder::recordFrameFix(static_cast<int>(rawFrame(layer)) + 1 - off, layer->m_player1, layer->m_player2);
+    }
     if (m_phase == Phase::Recording && m_started && !m_attemptDone && !m_probeLayer) {
         setupProbe(layer);
     }

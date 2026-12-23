@@ -1,2 +1,2 @@
-# 3.54.0
-- Macro recording/auto-path now also export native .gdr2 (with level name/id) alongside JSON; default recorder save loads the .gdr2 so level matching and other tools use standard replay format; AutoPath writes auto_macro.gdr2 too. Keeps JSON for edit metadata. Includes v3.53 strict level matching + pause HUD fix, v3.52 Edit Macro port, etc.
+# 3.55.0
+- Added GDH-style frame fixes: recorder captures per-frame player positions and y-velocity (MacroFrameFix) every tick while recording; saved in macro JSON frameFixes; playback restores P1/P2 positions each frame and optionally Y velocity (frame-fix-velocity setting). Practice checkpoint reset trims fixes; applyInputs preserves frameFixes. Keeps gdr2 sidecar for compatibility.
