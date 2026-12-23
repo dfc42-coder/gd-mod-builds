@@ -1312,7 +1312,7 @@ bool normalizeWithResults(std::vector<frame_windows::WindowResult> const& result
 
 void maybeAutoNormalize(std::vector<frame_windows::WindowResult> const& results) {
     if (!g_state.autoFixPending || !g_state.loaded || !isAutoMacroFile()) return;
-    if (auto* pl = PlayLayer::get(); pl && (pl->m_levelEndAnimationStarted || pl->m_levelDone)) {
+    if (auto* pl = PlayLayer::get(); pl && pl->m_levelEndAnimationStarted) {
         g_state.autoFixPending = false;
         return;
     }
