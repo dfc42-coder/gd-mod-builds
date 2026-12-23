@@ -557,6 +557,7 @@ std::vector<std::filesystem::path> findMacroFiles() {
     addModDir("zilko.xdbot");
     addModDir("zilko.xdbot", "macros");
     addModDir("eclipse.eclipse-menu", "replays");
+    addScanDir(out, "/storage/emulated/0/Geometry Dash Pathfinder Files");
     addScanDir(out, "/storage/emulated/0/Android/media/com.geode.launcher/game/macros");
     addScanDir(out, "/storage/emulated/0/Download");
     addScanDir(out, "/storage/emulated/0/Documents");
@@ -798,12 +799,14 @@ bool loadFile(std::filesystem::path const& path, std::string* error) {
 }
 
 
-static bool gdr2LevelMatches(std::filesystem::path const& p, GJGameLevel* lvl) {
+static bool gdr2LevelMatches(std::filesystem::path const& p, GJGameLevel* lvl, bool allowUnknown = false) {
     if (!lvl) return true;
     try {
         auto res = MyReplay::importData(p.string());
         if (res.isErr()) return false;
         auto& rep = res.unwrap();
+        const bool hasMeta = !rep.levelInfo.name.empty() || rep.levelInfo.id != 0;
+        if (!hasMeta) return allowUnknown;
         const std::string wantName = lvl->m_levelName;
         if (!wantName.empty() && !rep.levelInfo.name.empty() && rep.levelInfo.name == wantName) return true;
         if (lvl->m_levelID != 0 && rep.levelInfo.id != 0 && lvl->m_levelID == static_cast<int>(rep.levelInfo.id)) return true;
@@ -831,15 +834,24 @@ bool loadLatest(std::string* error) {
         auto ps = p.string();
         if (p.filename().string() == "latest.gdr2" &&
             (ps.find("pathfinder") != std::string::npos || ps.find("camila314") != std::string::npos)) {
-            if (curLevel == nullptr || gdr2LevelMatches(p, curLevel)) {
+            if (curLevel == nullptr || gdr2LevelMatches(p, curLevel, true)) {
                 if (loadFile(p, error)) return true;
             }
         }
     }
     // 2) Any other gdr2 matching this level (game/macros, Eclipse, imports, etc).
+    // Pathfinder-generated gdr2 has empty levelInfo, so fall back to filename.
     for (auto const& p : files) {
         if (lowExt2(p) == ".gdr2" && p.filename().string() != "latest.gdr2") {
-            if (curLevel == nullptr || gdr2LevelMatches(p, curLevel)) {
+            bool ok = curLevel == nullptr || gdr2LevelMatches(p, curLevel, false);
+            if (!ok && curLevel && !curLevel->m_levelName.empty()) {
+                std::string stem = p.stem().string();
+                std::string want = curLevel->m_levelName;
+                auto low = [](std::string& x){ std::transform(x.begin(), x.end(), x.begin(), [](unsigned char c){ return static_cast<char>(std::tolower(c)); }); };
+                low(stem); low(want);
+                ok = stem.find(want) != std::string::npos || want.find(stem) != std::string::npos;
+            }
+            if (ok) {
                 if (loadFile(p, error)) return true;
             }
         }
