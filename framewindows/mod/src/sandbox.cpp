@@ -447,15 +447,15 @@ bool Controller::scanDynamicClick(PlayLayer* layer, ClickJob& job) {
         if (job.releaseOrder != kNoOrder && ev.order == job.releaseOrder) releaseEv = &ev;
     }
     if (!pressEv) return false;
-    const int origPressFrame = pressEv->frame;
+    const int origPressFrame = static_cast<int>(pressEv->frame);
     const double origPressExact = pressEv->exactTime;
     int origRelFrame = -1;
     double origRelExact = 0.0;
-    if (releaseEv) { origRelFrame = releaseEv->frame; origRelExact = releaseEv->exactTime; }
+    if (releaseEv) { origRelFrame = static_cast<int>(releaseEv->frame); origRelExact = releaseEv->exactTime; }
     const std::uint64_t cutoff = m_orderCounter;
     int nextFrame = m_scanNextInputFrame;
     int stopFrame = nextFrame > 0 ? nextFrame + 2 : pressEv->frame + 24;
-    if (releaseEv) stopFrame = std::max(stopFrame, releaseEv->frame + 4);
+    if (releaseEv) stopFrame = std::max(stopFrame, static_cast<int>(releaseEv->frame) + 4);
 
     // Save controller state that sandbox replay mutates.
     auto savedLevel = m_level;
