@@ -931,6 +931,12 @@ void resetAutoAlignment() {
     g_state.autoFixDelay = 0;
 }
 
+bool shouldAutoAlign() {
+    if (!g_state.loaded || !isAutoMacroFile()) return false;
+    if (!g_state.attemptActive && !g_state.playing && !g_state.autoFixPending) return false;
+    try { return Mod::get()->getSettingValue<bool>("auto-align-macro"); } catch (...) { return true; }
+}
+
 bool hasMacro() { return g_state.loaded; }
 std::string macroName() { return g_state.name; }
 std::filesystem::path macroPath() { return g_state.path; }
@@ -1314,6 +1320,41 @@ void maybeAutoNormalize(std::vector<frame_windows::WindowResult> const& results)
     int frameOffset = 0;
     try { frameOffset = std::stoi(Mod::get()->getSettingValue<std::string>("macro-frame-offset")); } catch (...) {}
     frameOffset = std::clamp(frameOffset, -1, 1) + g_state.autoOffset;
+    // First apply alignment-scan findings: when nudging the previous click by
+    // +/-1 opened/improved this click's window, shift that previous click.
+    for (auto const& r : results) {
+        if (r.alignPrevPress < 0 || r.alignBestDelta == 0) continue;
+        if (r.alignBestWindow <= r.pressWindow + 1e-6) continue;
+        int delta = std::clamp(r.alignBestDelta, -1, 1);
+        int wantPress = static_cast<int>(r.alignPrevPress) + 1 - frameOffset;
+        int bestIdx = -1;
+        int bestDist = 3;
+        for (std::size_t i = 0; i < inputs.size(); ++i) {
+            if (!inputs[i].down || inputs[i].player2 != r.player2) continue;
+            int d = std::abs(inputs[i].frame - wantPress);
+            if (d < bestDist) { bestDist = d; bestIdx = static_cast<int>(i); }
+        }
+        if (bestIdx >= 0) {
+            inputs[static_cast<std::size_t>(bestIdx)].frame =
+                std::max(0, inputs[static_cast<std::size_t>(bestIdx)].frame + delta);
+            ++shifted;
+        }
+        if (r.alignPrevRelease >= 0) {
+            int wantRel = static_cast<int>(r.alignPrevRelease) + 1 - frameOffset;
+            int relIdx = -1;
+            bestDist = 3;
+            for (std::size_t i = 0; i < inputs.size(); ++i) {
+                if (inputs[i].down || inputs[i].player2 != r.player2) continue;
+                int d = std::abs(inputs[i].frame - wantRel);
+                if (d < bestDist) { bestDist = d; relIdx = static_cast<int>(i); }
+            }
+            if (relIdx >= 0) {
+                inputs[static_cast<std::size_t>(relIdx)].frame =
+                    std::max(0, inputs[static_cast<std::size_t>(relIdx)].frame + delta);
+                ++shifted;
+            }
+        }
+    }
     for (auto const& r : results) {
         if (r.pressWindow > 0.0 && (r.earlierWindow > 0.0 || r.laterWindow > 0.0)) {
             int bestIdx = -1;

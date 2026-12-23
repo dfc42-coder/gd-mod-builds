@@ -310,6 +310,10 @@ struct WindowResult {
     bool alignCut = false;
     double suggestedWindow = 0.0;
     bool alignIndependent = false;
+    int alignPrevPress = -1;
+    int alignPrevRelease = -1;
+    int alignBestDelta = 0;
+    double alignBestWindow = 0.0;
 };
 
 struct RingMarker {

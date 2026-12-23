@@ -1200,6 +1200,11 @@ bool Controller::scanClick(PlayLayer* layer, ClickJob& job) {
     bool alignCut = false;
     bool doAlign = false;
     try { doAlign = Mod::get()->getSettingValue<bool>("alignment-scan"); } catch (...) {}
+    if (MacroPlayback::shouldAutoAlign()) doAlign = true;
+    double bestAlignWindow = -1.0;
+    int bestAlignDelta = 0;
+    int alignPrevPress = -1;
+    int alignPrevRelease = -1;
     if (doAlign && measurePress && !skipped && !pressOver && showPress && !m_platformer) {
         ClickJob const* prev = nullptr;
         for (auto const& c : m_clicks) {
@@ -1240,6 +1245,12 @@ bool Controller::scanClick(PlayLayer* layer, ClickJob& job) {
                             alignMax = std::max(alignMax, w);
                             ++alignVariants;
                             if (alignMin + 1e-6 < pressWindow) alignCut = true;
+                            if (w > bestAlignWindow) {
+                                bestAlignWindow = w;
+                                bestAlignDelta = delta;
+                                alignPrevPress = static_cast<int>(prev->pressFrame);
+                                alignPrevRelease = prev->releaseFrame >= 0 ? static_cast<int>(prev->releaseFrame) : -1;
+                            }
                         }
                     }
                     for (auto const& sv : saved) {
@@ -1285,6 +1296,10 @@ bool Controller::scanClick(PlayLayer* layer, ClickJob& job) {
     wr.alignMax = alignMax;
     wr.alignVariants = alignVariants;
     wr.alignCut = alignCut;
+    wr.alignPrevPress = alignPrevPress;
+    wr.alignPrevRelease = alignPrevRelease;
+    wr.alignBestDelta = bestAlignDelta;
+    wr.alignBestWindow = bestAlignWindow;
     if (alignVariants > 0) {
         wr.suggestedWindow = alignMax;
         wr.alignIndependent = alignCut || (alignMax > pressWindow + 1e-6);

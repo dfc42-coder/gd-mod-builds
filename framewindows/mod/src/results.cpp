@@ -61,6 +61,10 @@ matjson::Value resultsObject(Controller const& controller) {
             {"alignCut", r.alignCut},
             {"suggestedWindow", r.suggestedWindow},
             {"alignIndependent", r.alignIndependent},
+            {"alignPrevPress", r.alignPrevPress},
+            {"alignPrevRelease", r.alignPrevRelease},
+            {"alignBestDelta", r.alignBestDelta},
+            {"alignBestWindow", r.alignBestWindow},
         }));
     }
     return matjson::makeObject({
@@ -155,6 +159,10 @@ WindowResult parseResult(matjson::Value const& item) {
     if (item.contains("alignCut")) r.alignCut = item["alignCut"].asBool().unwrapOr(false);
     if (item.contains("suggestedWindow")) r.suggestedWindow = item["suggestedWindow"].asDouble().unwrapOr(0.0);
     if (item.contains("alignIndependent")) r.alignIndependent = item["alignIndependent"].asBool().unwrapOr(false);
+    if (item.contains("alignPrevPress")) r.alignPrevPress = item["alignPrevPress"].asInt().unwrapOr(-1);
+    if (item.contains("alignPrevRelease")) r.alignPrevRelease = item["alignPrevRelease"].asInt().unwrapOr(-1);
+    if (item.contains("alignBestDelta")) r.alignBestDelta = item["alignBestDelta"].asInt().unwrapOr(0);
+    if (item.contains("alignBestWindow")) r.alignBestWindow = item["alignBestWindow"].asDouble().unwrapOr(0.0);
     return r;
 }
 }
