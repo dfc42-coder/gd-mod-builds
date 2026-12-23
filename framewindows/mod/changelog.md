@@ -1,4 +1,3 @@
-# 3.38.0
-- Extended AutoPath/gd-sim compatibility for complex levels: supports No-Touch/passable objects (properties 121/134 no longer collide), object groups (keys 33/57), and basic Move triggers (id 901) — parses duration/x/y/easing/group and dynamically updates moved blocks, hazards, portals, orbs and pads per simulation frame (rollback-safe deterministic offsets).
-- Auto-path remains auto-triggered when no matching macro exists ("Auto Make Macro If Missing" default on); generated macro includes level metadata and auto-plays.
-- Includes v3.37 auto-generate macro, v3.36 recording stuck-state fix, v3.35 playback diagnostics, v3.33 practice recording, etc.
+# 3.39.0
+- Alignment for AutoPath generated macros: new setting "Auto Align Generated Macros" (default on). On early death (<=12 inputs, no late inputs) auto_macro.json playback automatically retries other -1/0/+1 frame offsets, remembers the successful offset in saved data, reports align offset on verified playback. Manual "Macro Frame Offset" still adds on top; alignment-scan per-click window alignment continues to work.
+- Includes v3.38 gd-sim move triggers/no-touch/groups, v3.37 auto-make macro, v3.36 recording fix, v3.35 playback diagnostics, v3.33 practice recording, etc.

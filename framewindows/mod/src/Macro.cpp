@@ -36,6 +36,10 @@ struct PlaybackState {
     bool tickLogged = false;
     bool blockedLogged = false;
     bool inputLogged = false;
+    int autoOffset = 0;
+    int autoTriedMask = 0;
+    bool autoRetryPending = false;
+    int currentOffset = 0;
     std::string name;
     std::string format;
     std::filesystem::path path;
@@ -912,6 +916,10 @@ bool loadLatest(std::string* error) {
     return false;
 }
 
+static bool isAutoMacroFile() {
+    return g_state.path.filename().string() == "auto_macro.json";
+}
+
 bool hasMacro() { return g_state.loaded; }
 std::string macroName() { return g_state.name; }
 std::filesystem::path macroPath() { return g_state.path; }
@@ -951,6 +959,13 @@ void start() {
     g_state.tickLogged = false;
     g_state.blockedLogged = false;
     g_state.inputLogged = false;
+    g_state.currentOffset = 0;
+    if (!g_state.autoRetryPending) {
+        g_state.autoTriedMask = 0;
+        g_state.autoOffset = isAutoMacroFile() ? Mod::get()->getSavedValue<int>("auto-macro-offset", 0) : 0;
+        g_state.autoOffset = std::clamp(g_state.autoOffset, -1, 1);
+    }
+    g_state.autoRetryPending = false;
     g_state.playing = false;
     g_state.attemptActive = false;
     // Prepare controller state before marking playing, so clearing a stale
@@ -968,6 +983,13 @@ void start() {
     pl->resetLevelFromStart();
     if (pl->m_isPaused) pl->resume();
     Notification::create(fmt::format("Playing macro: {} ({} inputs)", g_state.name, g_state.inputs.size()), NotificationIcon::Info, 2.0f)->show();
+}
+
+void retryWithOffset(int offset) {
+    if (!g_state.loaded || !PlayLayer::get()) return;
+    g_state.autoOffset = std::clamp(offset, -1, 1);
+    g_state.autoRetryPending = true;
+    start();
 }
 
 void tick(GJBaseGameLayer* base) {
@@ -993,6 +1015,30 @@ void tick(GJBaseGameLayer* base) {
         if (pl->m_player1) pl->m_player1->releaseAllButtons();
         if (pl->m_player2) pl->m_player2->releaseAllButtons();
         if (controller.previewMode()) controller.stopPreview();
+        // Auto-frame alignment for generated macros: if playback dies very early,
+        // automatically retry the other -1/0/+1 frame offsets before giving up.
+        bool autoAlign = true;
+        try { autoAlign = Mod::get()->getSettingValue<bool>("auto-align-macro"); } catch (...) {}
+        if (died && autoAlign && isAutoMacroFile() && g_state.lateInputs == 0 && processed <= 12) {
+            auto bit = [](int off) { return 1 << (off + 1); };
+            g_state.autoTriedMask |= bit(g_state.autoOffset);
+            int nextOff = 99;
+            for (int candidate : {-1, 0, 1}) {
+                if (candidate == g_state.autoOffset) continue;
+                if (g_state.autoTriedMask & bit(candidate)) continue;
+                nextOff = candidate;
+                break;
+            }
+            if (nextOff <= 1) {
+                const int retryOffset = nextOff;
+                geode::queueInMainThread([retryOffset] {
+                    Notification::create(fmt::format("Auto-aligning macro: retry frame offset {:+d}", retryOffset),
+                                         NotificationIcon::Info, 1.8f)->show();
+                    MacroPlayback::retryWithOffset(retryOffset);
+                });
+                return;
+            }
+        }
         if (died) {
             Notification::create(fmt::format("Playback failed: died after {}/{} inputs ({} late)", processed, total, g_state.lateInputs),
                                  NotificationIcon::Warning, 2.5f)->show();
@@ -1030,6 +1076,8 @@ void tick(GJBaseGameLayer* base) {
         frameOffset = std::stoi(Mod::get()->getSettingValue<std::string>("macro-frame-offset"));
     } catch (...) { frameOffset = 0; }
     frameOffset = std::clamp(frameOffset, -1, 1);
+    if (isAutoMacroFile()) frameOffset += g_state.autoOffset;
+    g_state.currentOffset = frameOffset;
     while (g_state.index < g_state.inputs.size() &&
            g_state.inputs[g_state.index].frame + frameOffset <= cur) {
         const int scheduled = g_state.inputs[g_state.index].frame + frameOffset;
@@ -1055,7 +1103,11 @@ void tick(GJBaseGameLayer* base) {
             Notification::create(fmt::format("Playback finished: {}/{} inputs ({} late — possible lag)", g_state.index, g_state.inputs.size(), g_state.lateInputs),
                                  NotificationIcon::Warning, 2.5f)->show();
         } else {
-            Notification::create(fmt::format("Playback verified: {}/{} inputs on time; counting live windows", g_state.index, g_state.inputs.size()),
+            if (isAutoMacroFile()) {
+                Mod::get()->setSavedValue<int>("auto-macro-offset", g_state.autoOffset);
+            }
+            Notification::create(fmt::format("Playback verified: {}/{} inputs on time; counting live windows (align {:+d})",
+                                 g_state.index, g_state.inputs.size(), g_state.autoOffset),
                                  NotificationIcon::Success, 2.0f)->show();
         }
     }
