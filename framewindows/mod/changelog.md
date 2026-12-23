@@ -1,2 +1,2 @@
-# 3.55.0
-- Added GDH-style frame fixes: recorder captures per-frame player positions and y-velocity (MacroFrameFix) every tick while recording; saved in macro JSON frameFixes; playback restores P1/P2 positions each frame and optionally Y velocity (frame-fix-velocity setting). Practice checkpoint reset trims fixes; applyInputs preserves frameFixes. Keeps gdr2 sidecar for compatibility.
+# 3.56.0
+- Removed automatic pause-on-open behavior from openFrameWindowsPopup so clicking/opening the menu does not stop active macro playback, recording, or render preview; playing/rendering state is preserved. Includes v3.55 GDH-style frame fixes (positions + optional velocity restore, practice trim, JSON persistence), v3.54 gdr2 export, v3.53 strict level matching + pause HUD above PauseLayer, v3.52 xDBot Edit Macro popup, etc.

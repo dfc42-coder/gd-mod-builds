@@ -2609,12 +2609,7 @@ public:
 };
 
 void openFrameWindowsPopup() {
-    bool pauseOnOpen = false;
-    try { pauseOnOpen = Mod::get()->getSettingValue<bool>("nan-pause-on-open"); } catch (...) {}
-    if (pauseOnOpen) {
-        if (auto* pl = PlayLayer::get(); pl && !pl->m_isPaused) {
-            pl->pauseGame(false);
-        }
-    }
+    // Opening the menu must not pause/stop an active macro playback, recording,
+    // or render preview. Preserve current playing/preview state.
     if (auto p = FrameWindowsPopup::create()) p->show();
 }
