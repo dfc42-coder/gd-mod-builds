@@ -8,7 +8,7 @@
 	},
 	"id": "window.counter",
 	"name": "Window Counter",
-	"version": "v3.36.0",
+	"version": "v3.37.0",
 	"developer": "Lasokar",
 	"description": "Real-engine frame window counter with xDBot-style UI, auto-play of newest macro, NaN GD default rows/colors, skip-useless clicks, playback preview of counted windows (no video), Jade preset, broad macro imports incl .wav/.scbf1, recorder/auto path, CBF fractional windows, edge validation/alignment, NaNDL L* HUD, custom rows/sounds/shapes, share package, intro card, timeline, sessions, NaNDL/FWC/SCBF export, manual editor.",
 	"tags": [
@@ -169,7 +169,13 @@
 		},
 		"auto-macro": {
 			"name": "Auto Load + Play Macro",
-			"description": "Automatically load the newest macro (Pathfinder latest.gdr2, imports, auto_macro.txt) and start counting when entering a level.",
+			"description": "Automatically load the newest macro for this level and start counting when entering a level.",
+			"type": "bool",
+			"default": true
+		},
+		"auto-generate-macro": {
+			"name": "Auto Make Macro If Missing",
+			"description": "If no macro exists for the current level, automatically generate one with gd-sim Auto Path and play it.",
 			"type": "bool",
 			"default": true
 		},

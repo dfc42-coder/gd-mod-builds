@@ -39,17 +39,19 @@ int tryInputs(L2& lvl, std::set<uint16_t> inputs) {
         lvl.runFrame(lvl.press);
     }
     int final = lvl.currentFrame();
+    float lastX = lvl.latestState().pos.x;
     float lastY = lvl.latestState().pos.y;
     lvl.rollback(frame);
     lvl.press = pressBefore;
-    if (lastY > 1300 || lastY < 0) return 0;
+    if (lastX < lvl.length && (lastY > 1300 || lastY < 0)) return 0;
     return final;
 }
 
 RouteResult findRoute(std::string const& lvlString) {
     RouteResult out;
     L2 lvl(lvlString);
-    std::mt19937 rng(12345);
+    std::random_device rd;
+    std::mt19937 rng(rd());
     std::uniform_int_distribution<int> dist(0, 999);
     int trueBest = 0, fail = 1, numAway = 1000;
     L2 lvlBest = lvl;
@@ -100,7 +102,7 @@ RouteResult findRoute(std::string const& lvlString) {
     return out;
 }
 
-void runAuto(std::string levelString) {
+void runAuto(std::string levelString, std::string levelName, int levelId, bool autoPlayAfter) {
     g_running.store(true);
     auto route = findRoute(levelString);
     g_running.store(false);
@@ -110,7 +112,7 @@ void runAuto(std::string levelString) {
         });
         return;
     }
-    geode::queueInMainThread([events = route.events] {
+    geode::queueInMainThread([events = route.events, levelName, levelId, autoPlayAfter] {
         auto arr = matjson::Value::array();
         for (auto const& ev : events) {
             arr.push(matjson::makeObject({
@@ -123,6 +125,8 @@ void runAuto(std::string levelString) {
         auto root = matjson::makeObject({
             {"format", "window-counter-macro"},
             {"version", 1},
+            {"level", levelName},
+            {"levelId", levelId},
             {"count", static_cast<int>(events.size())},
             {"inputs", arr},
         });
@@ -137,6 +141,14 @@ void runAuto(std::string levelString) {
         std::string err;
         if (MacroPlayback::loadFile(path, &err)) {
             Notification::create(fmt::format("Auto macro ready: {} inputs", events.size()), NotificationIcon::Success, 2.5f)->show();
+            if (autoPlayAfter) {
+                if (auto* pl = PlayLayer::get(); pl && pl->m_level) {
+                    const std::string cur = pl->m_level->m_levelName;
+                    if (levelName.empty() || cur.empty() || cur == levelName) {
+                        MacroPlayback::start();
+                    }
+                }
+            }
         } else {
             Notification::create("Auto macro load failed: " + err, NotificationIcon::Error, 2.5f)->show();
         }
@@ -150,7 +162,7 @@ void stop() {
     g_stop.store(true);
 }
 
-void start(GJGameLevel* level) {
+void start(GJGameLevel* level, bool autoPlayAfter) {
     if (g_running.load()) {
         Notification::create("Auto Pathfinder already running", NotificationIcon::Info, 1.5f)->show();
         return;
@@ -167,9 +179,12 @@ void start(GJGameLevel* level) {
         lvl.clear();
     }
     if (lvl.empty()) lvl = raw;
+    std::string levelName = level->m_levelName;
+    int levelId = level->m_levelID;
     g_stop.store(false);
-    Notification::create("Auto Pathfinder started (gd-sim)...", NotificationIcon::Info, 2.0f)->show();
-    std::thread([lvl] { runAuto(lvl); }).detach();
+    Notification::create(autoPlayAfter ? "Auto Pathfinder generating macro (gd-sim)..." : "Auto Pathfinder started (gd-sim)...",
+                         NotificationIcon::Info, 2.0f)->show();
+    std::thread([lvl, levelName, levelId, autoPlayAfter] { runAuto(lvl, levelName, levelId, autoPlayAfter); }).detach();
 }
 
 }

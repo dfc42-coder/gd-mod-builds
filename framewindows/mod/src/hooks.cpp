@@ -2,6 +2,7 @@
 #include "UI.hpp"
 #include "Macro.hpp"
 #include "Recorder.hpp"
+#include "AutoPath.hpp"
 #include <Geode/modify/CCParticleSystemQuad.hpp>
 #include <Geode/modify/ShaderLayer.hpp>
 #include <Geode/modify/CameraTriggerGameObject.hpp>
@@ -710,6 +711,14 @@ class $modify(FrameWindowsPlayLayer, PlayLayer) {
         Notification::create("Detecting macro for this level...", NotificationIcon::Info, 1.2f)->show();
         std::string err;
         if (!MacroPlayback::loadLatest(&err)) {
+            bool autoGen = true;
+            try { autoGen = Mod::get()->getSettingValue<bool>("auto-generate-macro"); } catch (...) {}
+            if (autoGen && !AutoPath::running()) {
+                m_fields->autoMacroTried = true;
+                Notification::create("No macro found: auto-generating with Auto Path...", NotificationIcon::Info, 2.0f)->show();
+                AutoPath::start(this->m_level, true);
+                return;
+            }
             ++m_fields->autoMacroAttempts;
             if (m_fields->autoMacroAttempts < 3) {
                 this->scheduleOnce(schedule_selector(FrameWindowsPlayLayer::autoStartMacro), 1.0f);
