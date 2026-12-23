@@ -878,7 +878,8 @@ void Controller::scanRoute(
     std::uint64_t& checks,
     bool& hitLimit,
     double* earlierOut,
-    double* laterOut
+    double* laterOut,
+    bool* disconnectedOut = nullptr
 ) {
     windowFrames = 0.0;
     checks = 1;
@@ -1025,6 +1026,19 @@ void Controller::scanRoute(
             if (accurateMode) {
                 ++m_clearanceChecks;
                 if (!stableCheck(true, 0, 0.0)) ++m_validationRetries;
+            }
+        }
+    }
+    if (disconnectedOut) {
+        *disconnectedOut = false;
+        if (!fastMode) {
+            if (earlyPass >= 2) {
+                int mid = earlyPass / 2;
+                if (!checkAt(true, mid, 0.0)) *disconnectedOut = true;
+            }
+            if (latePass >= 2) {
+                int mid = latePass / 2;
+                if (!checkAt(false, mid, 0.0)) *disconnectedOut = true;
             }
         }
     }
@@ -1188,14 +1202,16 @@ bool Controller::scanClick(PlayLayer* layer, ClickJob& job) {
 
     double pressEarlier = 0.0, pressLater = 0.0;
     double releaseEarlier = 0.0, releaseLater = 0.0;
+    bool disconnected = false;
+    bool releaseDisconnected = false;
     if (measurePress && !skipped) {
         scanRoute(layer, job, baseline, ScanAxis::Press, pressWindow, pressChecks, pressOver,
-                  &pressEarlier, &pressLater);
+                  &pressEarlier, &pressLater, &disconnected);
     }
     if (measureRelease && !ignoreRelease) {
         
         scanRoute(layer, job, baseline, ScanAxis::Release, releaseWindow, releaseChecks, releaseOver,
-                  &releaseEarlier, &releaseLater);
+                  &releaseEarlier, &releaseLater, &releaseDisconnected);
     }
 
     const bool showPress = measurePress && !skipped && !pressOver && pressWindow > 0.0 && inRange(pressWindow);
@@ -1296,7 +1312,14 @@ bool Controller::scanClick(PlayLayer* layer, ClickJob& job) {
     try { countReleases = Mod::get()->getSettingValue<bool>("count-releases"); } catch (...) {}
     if (pressOver && measurePress && !skipped && pressWindow > 0.0) pulseHUD(pressWindow);
     if (releaseOver && measureRelease && !skipped && !ignoreRelease && releaseWindow > 0.0) pulseHUD(releaseWindow);
-    addRing(layer, job, displayPress, releaseWindow, showPress, showRelease && countReleases);
+    std::string pressSuffix;
+    if (disconnected || releaseDisconnected) pressSuffix += "~";
+    if (alignVariants > 0 && (alignCut || (alignMax > pressWindow + 1e-6))) pressSuffix += "^";
+    if (pressOver) pressSuffix += "+";
+    std::string releaseSuffix;
+    if (releaseDisconnected) releaseSuffix += "~";
+    if (releaseOver) releaseSuffix += "+";
+    addRing(layer, job, displayPress, releaseWindow, showPress, showRelease && countReleases, pressSuffix, releaseSuffix);
     m_checks += pressChecks + releaseChecks;
     WindowResult wr;
     wr.frame = pressFrameOf(job);
@@ -1325,7 +1348,9 @@ bool Controller::scanClick(PlayLayer* layer, ClickJob& job) {
         wr.suggestedWindow = alignMax;
         wr.alignIndependent = alignCut || (alignMax > pressWindow + 1e-6);
     }
+    wr.disconnected = disconnected || releaseDisconnected;
     if (job.wasBuffered) wr.comment = job.fromRing ? "buffered orb" : "buffered";
+    wr.disconnected = disconnected || releaseDisconnected;
     m_results.push_back(wr);
     // Autosave is deferred until the level is completed successfully.
 

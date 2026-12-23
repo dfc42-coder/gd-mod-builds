@@ -310,6 +310,7 @@ struct WindowResult {
     bool alignCut = false;
     double suggestedWindow = 0.0;
     bool alignIndependent = false;
+    bool disconnected = false;
     int alignPrevPress = -1;
     int alignPrevRelease = -1;
     int alignBestDelta = 0;

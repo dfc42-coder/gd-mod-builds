@@ -28,10 +28,10 @@ int windowDecimals() {
         return std::clamp(std::atoi(s.c_str()), 1, 5);
     } catch (...) { return 3; }
 }
-std::string formatWindowFrames(double frames) {
+std::string formatWindowFrames(double frames, std::string const& suffix = "") {
     if (frames <= 0.0) return "X";
     int dec = windowDecimals();
-    return fmt::format("{:.{}f}", frames, dec);
+    return fmt::format("{:.{}f}{}", frames, dec, suffix);
 }
 
 struct NaNPresetRow { Band band; cocos2d::ccColor3B color; };
@@ -483,7 +483,8 @@ void Controller::attachRing(
     PlayLayer* layer,
     cocos2d::CCPoint const& position,
     double windowFrames,
-    bool withSound
+    bool withSound,
+    std::string const& suffix
 ) {
     if (!layer || !layer->m_objectLayer) return;
 
@@ -493,6 +494,11 @@ void Controller::attachRing(
     if (!showRings()) return;
 
     auto* marker = newRing(windowFrames);
+    if (marker && !suffix.empty()) {
+        if (auto* lbl = marker->getChildByTag(77)) {
+            if (auto* l = typeinfo_cast<cocos2d::CCLabelBMFont*>(lbl)) l->setString(formatWindowFrames(windowFrames, suffix).c_str());
+        }
+    }
     if (!marker) return;
     marker->retain();
     layer->addChild(marker, 1000000);
@@ -506,7 +512,9 @@ void Controller::addRing(
     double pressWindow,
     double releaseWindow,
     bool drawPress,
-    bool drawRelease
+    bool drawRelease,
+    std::string const& pressSuffix,
+    std::string const& releaseSuffix
 ) {
     if (!layer || !layer->m_objectLayer) return;
 
@@ -524,7 +532,8 @@ void Controller::addRing(
             layer,
             job.activationPos,
             pressWindow,
-            !mergeSound
+            !mergeSound,
+            pressSuffix
         );
     }
 
@@ -537,7 +546,8 @@ void Controller::addRing(
             layer,
             releasePos,
             releaseWindow,
-            !mergeSound
+            !mergeSound,
+            releaseSuffix
         );
     }
 

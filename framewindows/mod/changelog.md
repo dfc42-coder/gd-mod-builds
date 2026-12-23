@@ -1,2 +1,2 @@
-# 3.57.0
-- Frame fixes now match xDBot more closely: stores player position + normalized rotation for P1/P2 (plus optional Y velocity), records only when frame-fixes enabled respecting frame-fixes-limit spacing (default 240), applies rotation and positions on playback, persisted/parsed in JSON frameFixes. Includes v3.56 remove pause-on-open stop, v3.55 frame fixes, v3.54 gdr2, v3.53 strict matching + pause HUD.
+# 3.58.0
+- Added disconnected window detection: probe checks interior of earlier/later valid ranges; if a dying gap exists inside, marks result disconnected (~). Frame window markers now show suffix symbols: ~ disconnected/approximate, ^ alignment/independent window, + overflow/clipped. Results persist disconnected flag. Includes v3.57 xDBot-style frame fixes rotation+limit/pause state preservation, v3.54 gdr2 export, v3.53 strict level matching + pause HUD, etc.
