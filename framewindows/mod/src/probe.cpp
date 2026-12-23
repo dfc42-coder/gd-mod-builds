@@ -879,7 +879,7 @@ void Controller::scanRoute(
     bool& hitLimit,
     double* earlierOut,
     double* laterOut,
-    bool* disconnectedOut = nullptr
+    bool* disconnectedOut
 ) {
     windowFrames = 0.0;
     checks = 1;
