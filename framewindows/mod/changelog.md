@@ -1,3 +1,2 @@
-# 3.44.0
-- Added Window Analysis / Find Best Window UI (stream 65GqGWmbgc8 ~60:42): Window Analysis Tasks screen (Task rows Width/Reach/Complete/Pending, Group tasks, Find Best, Delete All, Start All, Subdivide), Find Best Window screen (Group candidates, spacing 0.1 frames, L sigma/s selector, Start: First Task, Start Search, Cancel, status lines Running Task/Best so far x/kp/g(x)/L). Tasks seeded from current results or 31 candidates; scheduled progress updates.
-- Includes v3.43 Subpixel Aids NAN settings + Load Macro browser, v3.42 alignment-scan auto align, v3.41 Edit Macro editor, v3.40 per-click auto align, etc.
+# 3.45.0
+- Added remaining xDBot/Subpixel Aids SETTINGS pages from stream: More Settings page with Enable Dot Boxes, Record Playback Positions, Beginning Frame N, Ending Frame M, Log Recorded Positions, Force Cursor On Open, Button On Pause Menu, Pause On Open, Hide Labels On Render, Hide Playing Label, Hide Recording Label, CBF checkbox, Substep Divider +/-. NAN: Seq Step default 10 to match stream (3/12/10/12/0/0). Includes v3.44 Window Analysis/Find Best Window, v3.43 NAN settings + Load Macro browser, v3.42 auto align, etc.

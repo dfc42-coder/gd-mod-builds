@@ -1626,7 +1626,7 @@ protected:
     void onNanDefaults(CCObject*) {
         nanSet("nan-seq-depth", 3);
         nanSet("nan-seq-within", 12);
-        nanSet("nan-seq-step", 1);
+        nanSet("nan-seq-step", 10);
         nanSet("maximum-window-frames", 12);
         nanSet("nan-input-began", 0);
         nanSet("nan-input-ended", 0);
@@ -1771,6 +1771,32 @@ protected:
         pageButton("Back", {60.f, 80.f}, menu_selector(FrameWindowsPopup::onNanBackTasks), 0.24f);
     }
 
+    void onNanDivMinus(CCObject*) { nanAdjust("cbf-substep-divider", -1, 1, 60); }
+    void onNanDivPlus(CCObject*) { nanAdjust("cbf-substep-divider", 1, 1, 60); }
+    void buildMoreNanSettingsPage() {
+        pageLabelRow("Subpixel Aids - More Settings", {19.f, 81.f}, 0.29f);
+        pageToggle("nan-dot-boxes", "Enable Dot Boxes:", {19.f, 62.f}, {230.f, 62.f});
+        pageToggle("nan-record-positions", "Record Playback Positions:", {19.f, 45.f}, {230.f, 45.f});
+        pageLabelRow(fmt::format("Beginning Frame N: {}", nanGet("nan-input-began", 0)).c_str(), {19.f, 28.f}, 0.26f);
+        pageButton("-", {196.f, 28.f}, menu_selector(FrameWindowsPopup::onNanBeganMinus), 0.24f);
+        pageButton("+", {232.f, 28.f}, menu_selector(FrameWindowsPopup::onNanBeganPlus), 0.24f);
+        pageLabelRow(fmt::format("Ending Frame M: {}", nanGet("nan-input-ended", 0)).c_str(), {19.f, 11.f}, 0.26f);
+        pageButton("-", {196.f, 11.f}, menu_selector(FrameWindowsPopup::onNanEndedMinus), 0.24f);
+        pageButton("+", {232.f, 11.f}, menu_selector(FrameWindowsPopup::onNanEndedPlus), 0.24f);
+        pageToggle("nan-log-positions", "Log Recorded Positions:", {19.f, -6.f}, {230.f, -6.f});
+        pageToggle("nan-force-cursor", "Force Cursor On Open:", {19.f, -23.f}, {230.f, -23.f});
+        pageToggle("nan-pause-button", "Button On Pause Menu:", {19.f, -40.f}, {230.f, -40.f});
+        pageToggle("nan-pause-on-open", "Pause On Open:", {19.f, -57.f}, {230.f, -57.f});
+        pageToggle("nan-hide-labels-render", "Hide Labels On Render:", {19.f, -74.f}, {230.f, -74.f});
+        pageToggle("nan-hide-playing", "Hide Playing Label:", {19.f, -91.f}, {230.f, -91.f});
+        pageToggle("nan-hide-recording", "Hide Recording Label:", {19.f, -108.f}, {230.f, -108.f});
+        // CBF + substep divider controls on right sub-column area stay compact
+        pageToggle("cbf-mode", "CBF:", {156.f, 78.f}, {238.f, 78.f});
+        pageLabelRow(fmt::format("Substep Divider: {}", nanGet("cbf-substep-divider", 10)).c_str(), {156.f, 61.f}, 0.22f);
+        pageButton("-", {176.f, 46.f}, menu_selector(FrameWindowsPopup::onNanDivMinus), 0.24f);
+        pageButton("+", {214.f, 46.f}, menu_selector(FrameWindowsPopup::onNanDivPlus), 0.24f);
+    }
+
     void buildPage() {
         // rebuild rows for current page inside right panel
         for (auto* n : m_pageNodes) if (n) n->removeFromParentAndCleanup(true);
@@ -1788,6 +1814,7 @@ protected:
         if (p == 12) { buildMacroActionsPage(); return; }
         if (p == 13) { buildNanSettingsPage(); return; }
         if (p == 14) { buildWindowAnalysisPage(); return; }
+        if (p == 15) { buildMoreNanSettingsPage(); return; }
         if (p == 3) {
             pageLabelRow("Max Window:", {19.f, 76.5f}, 0.32f);
             auto* spr = ButtonSprite::create(

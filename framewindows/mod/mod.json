@@ -8,7 +8,7 @@
 	},
 	"id": "window.counter",
 	"name": "Window Counter",
-	"version": "v3.44.0",
+	"version": "v3.45.0",
 	"developer": "Lasokar",
 	"description": "Real-engine frame window counter with xDBot-style UI, auto-play of newest macro, NaN GD default rows/colors, skip-useless clicks, playback preview of counted windows (no video), Jade preset, broad macro imports incl .wav/.scbf1, recorder/auto path, CBF fractional windows, edge validation/alignment, NaNDL L* HUD, custom rows/sounds/shapes, share package, intro card, timeline, sessions, NaNDL/FWC/SCBF export, manual editor.",
 	"tags": [
@@ -325,7 +325,7 @@
 			"name": "NAN: Seq Step",
 			"description": "NaN-style sequence step.",
 			"type": "int",
-			"default": 1,
+			"default": 10,
 			"min": 1,
 			"max": 30
 		},
@@ -345,6 +345,16 @@
 			"min": -5,
 			"max": 5
 		},
+		"nan-dot-boxes": {"name": "Enable Dot Boxes", "description": "Show dot boxes on inputs.", "type": "bool", "default": false},
+		"nan-record-positions": {"name": "Record Playback Positions", "description": "Log playback positions.", "type": "bool", "default": false},
+		"nan-log-positions": {"name": "Log Recorded Positions", "description": "Log recorded positions.", "type": "bool", "default": false},
+		"nan-force-cursor": {"name": "Force Cursor On Open", "description": "Force cursor on open.", "type": "bool", "default": true},
+		"nan-pause-button": {"name": "Button On Pause Menu", "description": "Show button on pause menu.", "type": "bool", "default": true},
+		"nan-pause-on-open": {"name": "Pause On Open", "description": "Pause game when menu opens.", "type": "bool", "default": false},
+		"nan-hide-labels-render": {"name": "Hide Labels On Render", "description": "Hide labels during render.", "type": "bool", "default": true},
+		"nan-hide-playing": {"name": "Hide Playing Label", "description": "Hide playing label.", "type": "bool", "default": true},
+		"nan-hide-recording": {"name": "Hide Recording Label", "description": "Hide recording label.", "type": "bool", "default": false},
+		"cbf-substep-divider": {"name": "Substep Divider", "description": "CBF substep divider value.", "type": "int", "default": 10, "min": 1, "max": 60},
 		"auto-align-macro": {
 			"name": "Auto Align Generated Macros",
 			"description": "For auto-generated macros, if playback dies within the first few inputs, automatically retry the other -1/0/+1 frame offsets and remember the aligned offset.",
