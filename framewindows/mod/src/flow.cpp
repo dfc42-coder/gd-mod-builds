@@ -1,5 +1,6 @@
 #include "Controller.hpp"
 #include "Macro.hpp"
+#include "Recorder.hpp"
 
 using namespace geode::prelude;
 using namespace cocos2d;
@@ -145,6 +146,9 @@ void Controller::idle() {
 }
 
 void Controller::resetAll() {
+    // Leaving a level while recording must not leave g_recording stuck on and
+    // silently block auto-play on the next level entry.
+    if (MacroRecorder::recording()) MacroRecorder::stop();
     if (MacroPlayback::playing()) MacroPlayback::stop();
     undoClones(m_level);
     showWorld(m_level);

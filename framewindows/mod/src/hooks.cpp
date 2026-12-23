@@ -701,7 +701,11 @@ class $modify(FrameWindowsPlayLayer, PlayLayer) {
         if (m_fields->autoMacroTried) return;
         if (this != PlayLayer::get()) return;
         if (!Mod::get()->getSettingValue<bool>("auto-macro")) return;
-        if (MacroRecorder::recording()) return;
+        if (MacroRecorder::recording()) {
+            Notification::create("Auto macro skipped: recording is still active", NotificationIcon::Warning, 2.0f)->show();
+            m_fields->autoMacroTried = true;
+            return;
+        }
         if (MacroPlayback::playing()) { m_fields->autoMacroTried = true; return; }
         Notification::create("Detecting macro for this level...", NotificationIcon::Info, 1.2f)->show();
         std::string err;

@@ -172,8 +172,10 @@ bool saveDefault(std::string* error) {
     if (ok) {
         std::string err;
         if (MacroPlayback::loadFile(path, &err)) {
-            Notification::create(fmt::format("Saved macro: {} ({} inputs)", path, g_inputs.size()),
-                                 NotificationIcon::Success, 2.0f)->show();
+            int firstFrame = g_inputs.empty() ? 0 : g_inputs.front().frame;
+            int lastFrame = g_inputs.empty() ? 0 : g_inputs.back().frame;
+            Notification::create(fmt::format("Saved macro: {} ({} inputs, frames {}-{})", path, g_inputs.size(), firstFrame, lastFrame),
+                                 NotificationIcon::Success, 2.5f)->show();
         } else {
             Notification::create(fmt::format("Saved macro file but load failed: {}", err),
                                  NotificationIcon::Warning, 2.5f)->show();
