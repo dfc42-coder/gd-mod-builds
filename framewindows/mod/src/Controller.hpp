@@ -233,7 +233,8 @@ private:
         PlayLayer* layer,
         cocos2d::CCPoint const& position,
         double windowFrames,
-        bool withSound = true
+        bool withSound = true,
+        std::string const& suffix = ""
     );
     void addRing(
         PlayLayer* layer,
@@ -241,7 +242,9 @@ private:
         double pressWindow,
         double releaseWindow,
         bool drawPress,
-        bool drawRelease
+        bool drawRelease,
+        std::string const& pressSuffix = "",
+        std::string const& releaseSuffix = ""
     );
     PlayerObject* newProbe(PlayLayer* layer);
     void clearHist();
@@ -301,7 +304,8 @@ private:
         std::uint64_t& checks,
         bool& hitLimit,
         double* earlierOut = nullptr,
-        double* laterOut = nullptr
+        double* laterOut = nullptr,
+        bool* disconnectedOut = nullptr
     );
     bool scanClick(PlayLayer* layer, ClickJob& job);
     bool scanDynamicClick(PlayLayer* layer, ClickJob& job);
