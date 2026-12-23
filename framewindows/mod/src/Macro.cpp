@@ -1134,6 +1134,76 @@ void tick(GJBaseGameLayer* base) {
     }
 }
 
+bool applyInputs(std::vector<MacroInput> const& newInputs, std::string* error) {
+    if (newInputs.empty()) {
+        if (error) *error = "Macro is empty";
+        return false;
+    }
+    auto inputs = newInputs;
+    normalizeInputs(inputs);
+    std::string levelName;
+    int levelId = 0;
+    if (auto* pl = PlayLayer::get(); pl && pl->m_level) {
+        levelName = pl->m_level->m_levelName;
+        levelId = pl->m_level->m_levelID;
+    }
+    auto arr = matjson::Value::array();
+    for (auto const& in : inputs) {
+        arr.push(matjson::makeObject({
+            {"frame", in.frame}, {"down", in.down}, {"button", in.button}, {"player2", in.player2},
+        }));
+    }
+    auto root = matjson::makeObject({
+        {"format", "window-counter-macro"},
+        {"version", 1},
+        {"level", levelName},
+        {"levelId", levelId},
+        {"count", static_cast<int>(inputs.size())},
+        {"inputs", arr},
+    });
+    auto saveDir = toStdPath(Mod::get()->getSaveDir());
+    auto target = g_state.path;
+    const std::string saveStr = saveDir.string();
+    const std::string curStr = target.string();
+    if (target.empty() || curStr.rfind(saveStr, 0) != 0) {
+        auto dir = saveDir / "imports";
+        std::error_code ec;
+        std::filesystem::create_directories(dir, ec);
+        target = dir / "edited_macro.json";
+    }
+    std::ofstream f(target, std::ios::binary);
+    if (!f) { if (error) *error = "Cannot write macro file"; return false; }
+    f << root.dump(2);
+    f.close();
+    std::string err;
+    if (!loadFile(target, &err)) {
+        if (error) *error = err;
+        return false;
+    }
+    Notification::create(fmt::format("Macro updated: {} actions ({})", inputs.size(), target.filename().string()),
+                         NotificationIcon::Success, 2.0f)->show();
+    return true;
+}
+
+bool mergeFileInto(std::vector<MacroInput>& base, std::filesystem::path const& path, std::string* error) {
+    auto saved = g_state;
+    std::string err;
+    if (!loadFile(path, &err)) {
+        g_state = saved;
+        if (error) *error = err;
+        return false;
+    }
+    auto other = g_state.inputs;
+    g_state = saved;
+    auto merged = base;
+    merged.insert(merged.end(), other.begin(), other.end());
+    std::stable_sort(merged.begin(), merged.end(), [](MacroInput const& a, MacroInput const& b) {
+        return a.frame < b.frame;
+    });
+    base = std::move(merged);
+    return true;
+}
+
 bool normalizeWithResults(std::vector<frame_windows::WindowResult> const& results, std::string* error) {
     if (!g_state.loaded || g_state.inputs.empty()) {
         if (error) *error = "No macro loaded";

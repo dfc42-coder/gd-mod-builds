@@ -28,6 +28,8 @@ namespace MacroPlayback {
     bool normalizeWithResults(std::vector<frame_windows::WindowResult> const& results, std::string* error = nullptr);
     void maybeAutoNormalize(std::vector<frame_windows::WindowResult> const& results);
     void resetAutoAlignment();
+    bool applyInputs(std::vector<MacroInput> const& inputs, std::string* error = nullptr);
+    bool mergeFileInto(std::vector<MacroInput>& base, std::filesystem::path const& path, std::string* error = nullptr);
     std::vector<std::filesystem::path> findMacroFiles();
     std::vector<MacroInput> inputsSnapshot();
 }

@@ -1,3 +1,3 @@
-# 3.40.0
-- Per-click auto alignment for generated macros: during auto_macro.json playback, each click's measured earlier/later window asymmetry shifts that individual press/release frame by ±1 toward center; after scan completes/playback ends mid-run, auto_macro.json is rewritten with level metadata and playback restarts (up to 3 passes) with notification "Auto-aligning clicks: shifted N timing(s), retry x/3". Complements global -1/0/+1 frame auto-offset calibration.
-- Includes v3.39 auto frame offset alignment, v3.38 gd-sim move triggers/no-touch/groups, v3.37 auto-make macro, v3.36 recording fix, v3.33 practice recording, etc.
+# 3.41.0
+- Added xDBot-style EDIT MACRO action editor accessible from Macro panel Edit button: actions table (Frame/Button/Action/Player, 6 rows/page with page controls), selected input editing (frame -10/-1/+1/+10, button cycle, Hold/Release, P1/P2), Merge (pick another macro file and merge actions sorted), Clear, Apply (normalizes and writes current macro/edited_macro.json, reloads playback). No clipboard copy per request.
+- Includes v3.40 per-click auto alignment, v3.39 auto frame offset alignment, v3.38 gd-sim moving/no-touch/groups, v3.37 auto-make macro, v3.36 recording fix, xDBot layout, NaN GD style, CBF counting, playback preview, L* HUD.

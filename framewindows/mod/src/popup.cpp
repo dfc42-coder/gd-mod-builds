@@ -18,7 +18,9 @@ using namespace cocos2d;
 
 class MacroSelectPopup : public geode::Popup {
 protected:
-    bool init() {
+    std::function<void(std::filesystem::path const&)> m_onPicked;
+    bool init(std::function<void(std::filesystem::path const&)> cb = {}) {
+        m_onPicked = std::move(cb);
         if (!Popup::init(400.f, 280.f, "GJ_square02.png")) return false;
         this->setTitle("Select Macro");
         auto size = m_mainLayer->getContentSize();
@@ -79,6 +81,13 @@ protected:
         if (!item) return;
         auto* obj = typeinfo_cast<CCString*>(item->getUserObject());
         if (!obj) return;
+        if (m_onPicked) {
+            std::filesystem::path picked = obj->getCString();
+            auto cb = m_onPicked;
+            this->onClose(nullptr);
+            cb(picked);
+            return;
+        }
         std::string err;
         if (MacroPlayback::loadFile(obj->getCString(), &err)) {
             this->onClose(nullptr);
@@ -88,9 +97,9 @@ protected:
         }
     }
 public:
-    static MacroSelectPopup* create() {
+    static MacroSelectPopup* create(std::function<void(std::filesystem::path const&)> cb = {}) {
         auto ret = new MacroSelectPopup();
-        if (ret && ret->init()) { ret->autorelease(); return ret; }
+        if (ret && ret->init(std::move(cb))) { ret->autorelease(); return ret; }
         delete ret; return nullptr;
     }
 };
@@ -318,6 +327,9 @@ protected:
     int m_rowIndex = 0;
     std::string m_sessionFilter;
     std::string m_compareText = "";
+    std::vector<MacroInput> m_actionDraft;
+    int m_actionSel = 0;
+    int m_actionPage = 1;
     CCLabelBMFont* m_macroActionsLabel = nullptr;
     CCMenuItemToggler* m_recordToggle = nullptr;
     CCMenuItemToggler* m_playToggle = nullptr;
@@ -327,7 +339,7 @@ protected:
     geode::TextInput* m_bitrateInput = nullptr;
     geode::TextInput* m_fpsInput = nullptr;
     geode::TextInput* m_codecInput = nullptr;
-    static constexpr int kPageCount = 12;
+    static constexpr int kPageCount = 13;
 
     static CCLabelBMFont* label(CCNode* parent, const char* text, const char* font, float scale, CCPoint pos, CCPoint anchor = {0.5f, 0.5f}, GLubyte opacity = 255) {
         auto* l = CCLabelBMFont::create(text, font);
@@ -1163,7 +1175,10 @@ protected:
         }
     }
     void onEditPanel(CCObject*) {
-        m_page = 5;
+        m_actionDraft = MacroPlayback::inputsSnapshot();
+        m_actionSel = 0;
+        m_actionPage = 1;
+        m_page = 12;
         updatePage();
     }
     void onOpenResultsPanel(CCObject*) {
@@ -1242,6 +1257,159 @@ protected:
         pageButton("Import", {90.f, -69.5f}, menu_selector(FrameWindowsPopup::onImportResults), 0.36f);
     }
 
+    void clampActionSel() {
+        if (m_actionDraft.empty()) { m_actionSel = 0; m_actionPage = 1; return; }
+        m_actionSel = std::clamp(m_actionSel, 0, static_cast<int>(m_actionDraft.size()) - 1);
+        m_actionPage = m_actionSel / 6 + 1;
+    }
+    void onActionPrev(CCObject*) {
+        if (m_actionDraft.empty()) return;
+        m_actionSel = (m_actionSel + static_cast<int>(m_actionDraft.size()) - 1) % static_cast<int>(m_actionDraft.size());
+        clampActionSel(); updatePage();
+    }
+    void onActionNext(CCObject*) {
+        if (m_actionDraft.empty()) return;
+        m_actionSel = (m_actionSel + 1) % static_cast<int>(m_actionDraft.size());
+        clampActionSel(); updatePage();
+    }
+    void onActionPagePrev(CCObject*) {
+        int pages = std::max(1, (static_cast<int>(m_actionDraft.size()) + 5) / 6);
+        m_actionPage = std::max(1, m_actionPage - 1);
+        m_actionSel = std::min(static_cast<int>(m_actionDraft.size()) - 1, (m_actionPage - 1) * 6);
+        if (m_actionSel < 0) m_actionSel = 0;
+        updatePage();
+    }
+    void onActionPageNext(CCObject*) {
+        int pages = std::max(1, (static_cast<int>(m_actionDraft.size()) + 5) / 6);
+        m_actionPage = std::min(pages, m_actionPage + 1);
+        m_actionSel = std::min(static_cast<int>(m_actionDraft.size()) - 1, (m_actionPage - 1) * 6);
+        if (m_actionSel < 0) m_actionSel = 0;
+        updatePage();
+    }
+    void nudgeActionFrame(int delta) {
+        if (m_actionDraft.empty()) return;
+        clampActionSel();
+        auto& in = m_actionDraft[static_cast<std::size_t>(m_actionSel)];
+        in.frame = std::max(0, in.frame + delta);
+        updatePage();
+    }
+    void onActionFrameMinus(CCObject*) { nudgeActionFrame(-1); }
+    void onActionFramePlus(CCObject*) { nudgeActionFrame(1); }
+    void onActionFrameMinus10(CCObject*) { nudgeActionFrame(-10); }
+    void onActionFramePlus10(CCObject*) { nudgeActionFrame(10); }
+    void onActionButton(CCObject*) {
+        if (m_actionDraft.empty()) return;
+        clampActionSel();
+        auto& in = m_actionDraft[static_cast<std::size_t>(m_actionSel)];
+        in.button = in.button >= 3 ? 1 : in.button + 1;
+        updatePage();
+    }
+    void onActionToggle(CCObject*) {
+        if (m_actionDraft.empty()) return;
+        clampActionSel();
+        auto& in = m_actionDraft[static_cast<std::size_t>(m_actionSel)];
+        in.down = !in.down;
+        updatePage();
+    }
+    void onActionPlayer(CCObject*) {
+        if (m_actionDraft.empty()) return;
+        clampActionSel();
+        auto& in = m_actionDraft[static_cast<std::size_t>(m_actionSel)];
+        in.player2 = !in.player2;
+        updatePage();
+    }
+    void onActionMerge(CCObject*) {
+        auto* self = this;
+        if (auto* p = MacroSelectPopup::create([self](std::filesystem::path const& path) {
+            if (!self) return;
+            std::string err;
+            if (!MacroPlayback::mergeFileInto(self->m_actionDraft, path, &err)) {
+                Notification::create("Merge failed: " + err, NotificationIcon::Warning, 2.2f)->show();
+                return;
+            }
+            self->clampActionSel();
+            self->updatePage();
+            Notification::create(fmt::format("Merged {} actions from {}", self->m_actionDraft.size(), path.filename().string()),
+                                 NotificationIcon::Success, 2.0f)->show();
+        })) p->show();
+    }
+    void onActionClear(CCObject*) {
+        m_actionDraft.clear();
+        m_actionSel = 0;
+        m_actionPage = 1;
+        Notification::create("Macro actions cleared (Apply to save)", NotificationIcon::Info, 1.8f)->show();
+        updatePage();
+    }
+    void onActionApply(CCObject*) {
+        if (m_actionDraft.empty()) {
+            Notification::create("No actions. Clear requires adding actions.", NotificationIcon::Warning, 1.8f)->show();
+            return;
+        }
+        std::string err;
+        if (!MacroPlayback::applyInputs(m_actionDraft, &err)) {
+            Notification::create("Apply failed: " + err, NotificationIcon::Error, 2.2f)->show();
+            return;
+        }
+        m_actionDraft = MacroPlayback::inputsSnapshot();
+        clampActionSel();
+        updateMacroActionsLabel();
+        updatePage();
+    }
+
+    void buildMacroActionsPage() {
+        if (m_actionDraft.empty() && MacroPlayback::hasMacro()) m_actionDraft = MacroPlayback::inputsSnapshot();
+        clampActionSel();
+        pageLabelRow("EDIT MACRO", {19.f, 80.f}, 0.36f);
+        auto summary = fmt::format("Actions: {}  Page: {}", m_actionDraft.size(), m_actionPage);
+        pageLabelRow(summary.c_str(), {150.f, 80.f}, 0.24f);
+        const char* heads[4] = {"FRAME", "BUTTON", "ACTION", "PLAYER"};
+        const float xs[4] = {22.f, 90.f, 148.f, 208.f};
+        for (int c = 0; c < 4; ++c) pageLabelRow(heads[c], {xs[c], 62.f}, 0.24f);
+        int start = (m_actionPage - 1) * 6;
+        for (int r = 0; r < 6; ++r) {
+            int i = start + r;
+            float y = 46.f - r * 13.f;
+            if (i >= static_cast<int>(m_actionDraft.size())) break;
+            auto const& in = m_actionDraft[static_cast<std::size_t>(i)];
+            bool sel = i == m_actionSel;
+            const char* btn = in.button == 1 ? "Jump" : (in.button == 2 ? "Left" : "Right");
+            std::string t0 = fmt::format("{} {}", sel ? ">" : " ", in.frame);
+            std::string t1 = btn;
+            std::string t2 = in.down ? "Hold" : "Release";
+            std::string t3 = in.player2 ? "Two" : "One";
+            auto addCol = [&](std::string const& text, float x) {
+                if (auto* l = label(m_root, text.c_str(), "chatFont.fnt", 0.30f, {x, y}, {0.f, 0.5f}, 255)) {
+                    l->setColor(sel ? cocos2d::ccColor3B{255, 232, 120} : cocos2d::ccColor3B{220, 230, 245});
+                    m_pageNodes.push_back(l);
+                }
+            };
+            addCol(t0, xs[0]); addCol(t1, xs[1]); addCol(t2, xs[2]); addCol(t3, xs[3]);
+        }
+        if (m_actionDraft.empty()) {
+            pageLabelRow("EMPTY — load a macro or record one first", {19.f, 20.f}, 0.26f);
+        } else {
+            auto const& s = m_actionDraft[static_cast<std::size_t>(m_actionSel)];
+            auto sel = fmt::format("SELECTED INPUT  Frame: {}  Button: {}  Action: {}  Player: {}",
+                s.frame, s.button == 1 ? "Jump" : (s.button == 2 ? "Left" : "Right"),
+                s.down ? "Hold" : "Release", s.player2 ? "Two" : "One");
+            pageLabelRow(sel.c_str(), {19.f, -30.f}, 0.24f);
+        }
+        pageButton("Page <", {30.f, -52.f}, menu_selector(FrameWindowsPopup::onActionPagePrev), 0.32f);
+        pageButton("Page >", {88.f, -52.f}, menu_selector(FrameWindowsPopup::onActionPageNext), 0.32f);
+        pageButton("Prev", {146.f, -52.f}, menu_selector(FrameWindowsPopup::onActionPrev), 0.32f);
+        pageButton("Next", {204.f, -52.f}, menu_selector(FrameWindowsPopup::onActionNext), 0.32f);
+        pageButton("-10", {30.f, -76.f}, menu_selector(FrameWindowsPopup::onActionFrameMinus10), 0.30f);
+        pageButton("-1", {78.f, -76.f}, menu_selector(FrameWindowsPopup::onActionFrameMinus), 0.30f);
+        pageButton("+1", {126.f, -76.f}, menu_selector(FrameWindowsPopup::onActionFramePlus), 0.30f);
+        pageButton("+10", {174.f, -76.f}, menu_selector(FrameWindowsPopup::onActionFramePlus10), 0.30f);
+        pageButton("Button", {30.f, -100.f}, menu_selector(FrameWindowsPopup::onActionButton), 0.30f);
+        pageButton("Hold/Rel", {88.f, -100.f}, menu_selector(FrameWindowsPopup::onActionToggle), 0.30f);
+        pageButton("P1/P2", {146.f, -100.f}, menu_selector(FrameWindowsPopup::onActionPlayer), 0.30f);
+        pageButton("Merge", {204.f, -100.f}, menu_selector(FrameWindowsPopup::onActionMerge), 0.30f);
+        pageButton("Clear", {40.f, -124.f}, menu_selector(FrameWindowsPopup::onActionClear), 0.32f);
+        pageButton("Apply", {130.f, -124.f}, menu_selector(FrameWindowsPopup::onActionApply), 0.32f);
+    }
+
     void buildPage() {
         // rebuild rows for current page inside right panel
         for (auto* n : m_pageNodes) if (n) n->removeFromParentAndCleanup(true);
@@ -1256,6 +1424,7 @@ protected:
         if (p == 9) { buildRowsPage(); return; }
         if (p == 10) { buildShowcasePage(); return; }
         if (p == 11) { buildCounterLookPage(); return; }
+        if (p == 12) { buildMacroActionsPage(); return; }
         if (p == 3) {
             pageLabelRow("Max Window:", {19.f, 76.5f}, 0.32f);
             auto* spr = ButtonSprite::create(
