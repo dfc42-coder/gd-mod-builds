@@ -39,13 +39,56 @@ void stop() {
     Notification::create("Macro recording stopped (0 inputs)", NotificationIcon::Info, 1.5f)->show();
 }
 void onReset() {
-    // A death/retry starts a fresh attempt from the level start. Keep recording
-    // active so the next attempt is captured as a complete playable macro.
+    // Normal mode death/retry starts a fresh attempt from the level start.
     if (!g_recording) return;
     if (!g_inputs.empty()) {
         Notification::create("Recording restarted from start (new attempt)", NotificationIcon::Info, 1.5f)->show();
     }
     g_inputs.clear();
+}
+
+void onPracticeReset(int frame) {
+    // Practice respawn from a checkpoint: keep the successful prefix up to the
+    // checkpoint, drop the failed continuation, and continue recording forward.
+    if (!g_recording) return;
+    const int cut = std::max(0, frame);
+    const std::size_t before = g_inputs.size();
+    if (cut <= 1) {
+        g_inputs.clear();
+        return;
+    }
+    g_inputs.erase(std::remove_if(g_inputs.begin(), g_inputs.end(), [cut](MacroInput const& in) {
+        return in.frame >= cut;
+    }), g_inputs.end());
+    std::stable_sort(g_inputs.begin(), g_inputs.end(), [](MacroInput const& a, MacroInput const& b) {
+        return a.frame < b.frame;
+    });
+    // Release buttons that were still held when the checkpoint was restored so
+    // the macro does not stick a hold across respawns.
+    bool held[2][4] = {};
+    for (auto const& in : g_inputs) {
+        int p = in.player2 ? 1 : 0;
+        int b = std::clamp(in.button <= 0 ? 1 : in.button, 1, 3);
+        held[p][b] = in.down;
+    }
+    for (int p = 0; p < 2; ++p) {
+        for (int b = 1; b <= 3; ++b) {
+            if (!held[p][b]) continue;
+            MacroInput rel;
+            rel.frame = std::max(0, cut - 1);
+            rel.down = false;
+            rel.button = b;
+            rel.player2 = p != 0;
+            g_inputs.push_back(rel);
+        }
+    }
+    std::stable_sort(g_inputs.begin(), g_inputs.end(), [](MacroInput const& a, MacroInput const& b) {
+        return a.frame < b.frame;
+    });
+    if (before != g_inputs.size()) {
+        Notification::create(fmt::format("Practice recording: kept {} inputs up to checkpoint", g_inputs.size()),
+                             NotificationIcon::Info, 1.5f)->show();
+    }
 }
 void onFullRestart() {
     if (!g_recording) return;

@@ -820,7 +820,6 @@ void Controller::beforeReset(PlayLayer* layer) {
     m_resetting = true;
 
     if (m_internalReset) return;
-    MacroRecorder::onReset();
     m_scanning = false;
     m_probing = false;
     m_probePlayer = nullptr;
@@ -852,6 +851,14 @@ void Controller::onReset(PlayLayer* layer, bool internal) {
         m_replayStarted = false;
         m_lastFrame = 0;
         return;
+    }
+
+    if (layer->m_isPracticeMode) {
+        const double t = std::max(0.0, static_cast<double>(layer->m_gameState.m_levelTime));
+        const int resetFrame = static_cast<int>(std::floor(t * 240.0 + 1e-7)) + 1;
+        MacroRecorder::onPracticeReset(resetFrame);
+    } else {
+        MacroRecorder::onReset();
     }
 
     if (m_phase == Phase::Recording) {

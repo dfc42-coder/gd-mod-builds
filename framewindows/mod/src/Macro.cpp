@@ -31,6 +31,8 @@ struct PlaybackState {
     bool loaded = false;
     bool playing = false;
     bool attemptActive = false;
+    int lateInputs = 0;
+    int totalInputs = 0;
     std::string name;
     std::string format;
     std::filesystem::path path;
@@ -921,6 +923,7 @@ void stop() {
     g_state.playing = false;
     g_state.index = 0;
     g_state.lastFrame = -1;
+    g_state.lateInputs = 0;
     if (auto* pl = PlayLayer::get()) {
         if (pl->m_player1) pl->m_player1->releaseAllButtons();
         if (pl->m_player2) pl->m_player2->releaseAllButtons();
@@ -940,6 +943,8 @@ void start() {
     }
     g_state.index = 0;
     g_state.lastFrame = -1;
+    g_state.lateInputs = 0;
+    g_state.totalInputs = static_cast<int>(g_state.inputs.size());
     g_state.playing = false;
     g_state.attemptActive = false;
     // Prepare controller state before marking playing, so clearing a stale
@@ -972,6 +977,9 @@ void tick(GJBaseGameLayer* base) {
     }
     if (pl->m_levelEndAnimationStarted || (pl->m_player1 && pl->m_player1->m_isDead)) {
         const bool died = pl->m_player1 && pl->m_player1->m_isDead;
+        const int processed = static_cast<int>(g_state.index);
+        const int total = g_state.totalInputs > 0 ? g_state.totalInputs : static_cast<int>(g_state.inputs.size());
+        const bool incomplete = processed < total;
         g_state.playing = false;
         g_state.attemptActive = false;
         g_state.index = 0;
@@ -979,8 +987,16 @@ void tick(GJBaseGameLayer* base) {
         if (pl->m_player1) pl->m_player1->releaseAllButtons();
         if (pl->m_player2) pl->m_player2->releaseAllButtons();
         if (controller.previewMode()) controller.stopPreview();
-        Notification::create(died ? "Macro stopped: player died" : "Macro stopped: level ended",
-                             died ? NotificationIcon::Warning : NotificationIcon::Success, 2.0f)->show();
+        if (died) {
+            Notification::create(fmt::format("Playback failed: died after {}/{} inputs ({} late)", processed, total, g_state.lateInputs),
+                                 NotificationIcon::Warning, 2.5f)->show();
+        } else if (incomplete) {
+            Notification::create(fmt::format("Playback warning: level ended before all inputs ({}/{})", processed, total),
+                                 NotificationIcon::Warning, 2.5f)->show();
+        } else {
+            Notification::create(fmt::format("Playback verified: level complete, {}/{} inputs", processed, total),
+                                 NotificationIcon::Success, 2.0f)->show();
+        }
         return;
     }
     if (!controller.allowMacroPlayback(pl)) return;
@@ -996,6 +1012,8 @@ void tick(GJBaseGameLayer* base) {
     frameOffset = std::clamp(frameOffset, -1, 1);
     while (g_state.index < g_state.inputs.size() &&
            g_state.inputs[g_state.index].frame + frameOffset <= cur) {
+        const int scheduled = g_state.inputs[g_state.index].frame + frameOffset;
+        if (cur - scheduled > 3) ++g_state.lateInputs;
         auto const& in = g_state.inputs[g_state.index++];
         // GJBaseGameLayer::handleButton already applies game variable "0010";
         // pass isPlayer1 = !gdrPlayer2 without pre-flipping.
@@ -1006,7 +1024,13 @@ void tick(GJBaseGameLayer* base) {
     if (g_state.index >= g_state.inputs.size()) {
         g_state.playing = false;
         g_state.attemptActive = true;
-        Notification::create("Macro inputs finished; counting live windows", NotificationIcon::Success, 2.0f)->show();
+        if (g_state.lateInputs > 0) {
+            Notification::create(fmt::format("Playback finished: {}/{} inputs ({} late — possible lag)", g_state.index, g_state.inputs.size(), g_state.lateInputs),
+                                 NotificationIcon::Warning, 2.5f)->show();
+        } else {
+            Notification::create(fmt::format("Playback verified: {}/{} inputs on time; counting live windows", g_state.index, g_state.inputs.size()),
+                                 NotificationIcon::Success, 2.0f)->show();
+        }
     }
 }
 
