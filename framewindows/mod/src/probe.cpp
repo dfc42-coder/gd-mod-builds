@@ -1399,7 +1399,7 @@ bool Controller::scanClick(PlayLayer* layer, ClickJob& job) {
         double w1 = seg1E - seg1S;
         double w2 = seg2E - seg2S;
         Notification::create(fmt::format("THERE ARE 2 DISCONNECTED WINDOWS\n[{:.2f}] AND [{:.2f}] SEPARATED BY {:.2f}\n[{:.2f}, {:.2f}] U [{:.2f}, {:.2f}] w/ {:.2f}",
-            w1, w2, splitGap, seg1S, seg1E, seg2S, seg2E, effectiveTps() / std::max(0.001, pressWindow)),
+            w1, w2, splitGap, seg1S, seg1E, seg2S, seg2E, 240.0 / std::max(0.001, pressWindow)),
             NotificationIcon::Info, 4.0f)->show();
     }
     m_results.push_back(wr);
