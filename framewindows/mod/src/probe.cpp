@@ -1048,9 +1048,26 @@ bool Controller::scanClick(PlayLayer* layer, ClickJob& job) {
         !job.canScan || !job.activated) {
         return false;
     }
-    if (m_dynamicLevel && !m_dynamicWarned) {
-        m_dynamicWarned = true;
-        Notification::create("Dynamic triggers detected: playback verdict is authoritative; snapshot probe counts are approximate", NotificationIcon::Info, 2.5f)->show();
+    if (m_dynamicLevel) {
+        if (!m_dynamicWarned) {
+            m_dynamicWarned = true;
+            Notification::create("Dynamic triggers detected: using real-engine checkpointed replay fallback", NotificationIcon::Info, 2.5f)->show();
+        }
+        if (m_scanNextInputFrame < 0 && MacroPlayback::activeAttempt()) {
+            auto macroInputs = MacroPlayback::inputsSnapshot();
+            int frameOffset = 0;
+            try { frameOffset = std::stoi(Mod::get()->getSettingValue<std::string>("macro-frame-offset")); } catch (...) {}
+            const std::int64_t after = std::max(pressFrameOf(job), releaseFrameOf(job) >= 0 ? releaseFrameOf(job) : pressFrameOf(job));
+            for (auto const& in : macroInputs) {
+                if (in.player2 == job.player1) continue;
+                int f = std::max(0, in.frame + std::clamp(frameOffset, -1, 1) - 1);
+                if (f > after) { m_scanNextInputFrame = f; break; }
+            }
+        }
+        bool ok = scanDynamicClick(layer, job);
+        job.pressDone = true;
+        job.releaseDone = true;
+        return ok;
     }
     struct NextGuard { Controller* self; ~NextGuard() { self->m_scanNextInputFrame = -1; } } nextGuard{this};
     if (MacroPlayback::activeAttempt()) {

@@ -304,6 +304,7 @@ private:
         double* laterOut = nullptr
     );
     bool scanClick(PlayLayer* layer, ClickJob& job);
+    bool scanDynamicClick(PlayLayer* layer, ClickJob& job);
     void bindLayer(PlayLayer* layer);
     PlayLayer* newBox(PlayLayer* liveLayer);
 

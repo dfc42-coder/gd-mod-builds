@@ -435,4 +435,113 @@ void Controller::stepBatch(PlayLayer* layer) {
     endBatch(layer);
 }
 
+bool Controller::scanDynamicClick(PlayLayer* layer, ClickJob& job) {
+    if (!layer || layer != m_level) return false;
+    PlayLayer* box = newBox(layer);
+    if (!box) return false;
+    // Find target press/release events by order.
+    InputEvent* pressEv = nullptr;
+    InputEvent* releaseEv = nullptr;
+    for (auto& ev : m_events) {
+        if (ev.order == job.pressOrder) pressEv = &ev;
+        if (job.releaseOrder != kNoOrder && ev.order == job.releaseOrder) releaseEv = &ev;
+    }
+    if (!pressEv) return false;
+    const int origPressFrame = pressEv->frame;
+    const double origPressExact = pressEv->exactTime;
+    int origRelFrame = -1;
+    double origRelExact = 0.0;
+    if (releaseEv) { origRelFrame = releaseEv->frame; origRelExact = releaseEv->exactTime; }
+    const std::uint64_t cutoff = m_orderCounter;
+    int nextFrame = m_scanNextInputFrame;
+    int stopFrame = nextFrame > 0 ? nextFrame + 2 : pressEv->frame + 24;
+    if (releaseEv) stopFrame = std::max(stopFrame, releaseEv->frame + 4);
+
+    // Save controller state that sandbox replay mutates.
+    auto savedLevel = m_level;
+    auto savedPhase = m_phase;
+    auto savedAttemptDone = m_attemptDone;
+    auto savedAlrDied = m_alrDied;
+    auto savedClock = m_clockReady;
+    auto savedLast = m_lastFrame;
+    auto savedReplay = m_replay;
+    auto savedPlayAt = m_playAt;
+    bool savedRunningBatch = m_runningBatch;
+    bool savedFirstPressed = m_firstPressed;
+    int validCount = 0;
+    int validEarlier = 0, validLater = 0;
+    int tested = 0;
+    for (int delta : {-1, 0, 1}) {
+        pressEv->frame = std::max(0, origPressFrame + delta);
+        pressEv->exactTime = static_cast<double>(pressEv->frame);
+        if (releaseEv) {
+            releaseEv->frame = std::max(0, origRelFrame + delta);
+            releaseEv->exactTime = static_cast<double>(releaseEv->frame);
+        }
+        m_level = box;
+        m_runningBatch = false;
+        if (!setupBox(box, 0, cutoff)) {
+            m_level = savedLevel;
+            continue;
+        }
+        bool ok = replayEvents(box, -1, stopFrame, cutoff);
+        bool died = !ok || m_attemptDone || m_resolved ||
+            (box->m_player1 && box->m_player1->m_isDead) || box->m_playerDied;
+        bool alive = !died && box->m_player1 && !box->m_player1->m_isDead && !box->m_playerDied;
+        if (alive && delta <= 0) ++validEarlier;
+        if (alive && delta >= 0) ++validLater;
+        if (alive) ++validCount;
+        ++tested;
+        m_level = savedLevel;
+    }
+    // restore all state
+    pressEv->frame = origPressFrame;
+    pressEv->exactTime = origPressExact;
+    if (releaseEv && origRelFrame >= 0) {
+        releaseEv->frame = origRelFrame;
+        releaseEv->exactTime = origRelExact;
+    }
+    m_level = savedLevel;
+    m_phase = savedPhase;
+    m_attemptDone = savedAttemptDone;
+    m_alrDied = savedAlrDied;
+    m_clockReady = savedClock;
+    m_lastFrame = savedLast;
+    m_replay = savedReplay;
+    m_playAt = savedPlayAt;
+    m_runningBatch = savedRunningBatch;
+    m_firstPressed = savedFirstPressed;
+    m_resolved = false;
+    m_completed = false;
+    m_deathAt = -1;
+    m_phase = Phase::Recording;
+    m_attemptDone = false;
+    m_alrDied = false;
+    m_clockReady = true;
+    m_runningBatch = false;
+    m_resetting = false;
+    m_batching = false;
+    bindLayer(layer);
+    if (m_level != layer) m_level = layer;
+    startClock(layer);
+
+    WindowResult wr;
+    wr.frame = pressFrameOf(job);
+    wr.pressWindow = static_cast<double>(validCount);
+    wr.releaseWindow = 0.0;
+    wr.player2 = !job.player1;
+    wr.hold = job.keepHold;
+    wr.posX = job.activationPos.x;
+    wr.posY = job.activationPos.y;
+    wr.activationFrame = job.activationFrame;
+    wr.releaseFrame = releaseFrameOf(job);
+    wr.ifCount = 1;
+    wr.earlierWindow = static_cast<double>(validEarlier);
+    wr.laterWindow = static_cast<double>(validLater);
+    wr.comment = "dynamic-replay";
+    m_results.push_back(wr);
+    if (validCount > 0) pulseHUD(static_cast<double>(validCount));
+    return true;
+}
+
 }
