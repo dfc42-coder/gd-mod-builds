@@ -2237,6 +2237,69 @@ protected:
         pageLabelRow("Dot boxes, playback positions, cursor, render labels", {19.f, -78.f}, 0.21f);
     }
 
+    void onNanConvWindowMinus(CCObject*) { nanAdjust("nan-conv-window", -1, 1, 30); }
+    void onNanConvWindowPlus(CCObject*) { nanAdjust("nan-conv-window", 1, 1, 30); }
+    void onNanConvCapMinus(CCObject*) { nanAdjust("nan-conv-cap", -1, 1, 10); }
+    void onNanConvCapPlus(CCObject*) { nanAdjust("nan-conv-cap", 1, 1, 10); }
+    void onNanFrameCapMinus(CCObject*) { nanAdjust("nan-frame-cap", -1, 1, 30); }
+    void onNanFrameCapPlus(CCObject*) { nanAdjust("nan-frame-cap", 1, 1, 30); }
+    void onNanTrialMinus(CCObject*) { nanAdjust("nan-trial-speed", -1, 1, 60); }
+    void onNanTrialPlus(CCObject*) { nanAdjust("nan-trial-speed", 1, 1, 60); }
+    void onNanBufSpeedMinus(CCObject*) { nanAdjust("nan-buffer-speed", -1, 1, 60); }
+    void onNanBufSpeedPlus(CCObject*) { nanAdjust("nan-buffer-speed", 1, 1, 60); }
+    void onNanBufRadMinus(CCObject*) { nanAdjust("nan-buffer-radius", -1, 1, 60); }
+    void onNanBufRadPlus(CCObject*) { nanAdjust("nan-buffer-radius", 1, 1, 60); }
+    void onNanBufDepthMinus(CCObject*) { nanAdjust("nan-buffer-depth", -1, 1, 60); }
+    void onNanBufDepthPlus(CCObject*) { nanAdjust("nan-buffer-depth", 1, 1, 60); }
+    void buildAnalysisToolsPage() {
+        pageLabelRow("Analysis Tools", {19.f, 80.f}, 0.32f);
+        pageButton("Save Analysis", {75.f, 46.f}, menu_selector(FrameWindowsPopup::onSaveResults), 0.36f);
+        pageButton("Load Analysis", {75.f, 16.f}, menu_selector(FrameWindowsPopup::onLoadResults), 0.36f);
+        pageButton("View Analysis", {75.f, -14.f}, menu_selector(FrameWindowsPopup::onOpenResultsPanel), 0.36f);
+        pageButton("JSON to TXT", {75.f, -44.f}, menu_selector(FrameWindowsPopup::onExportBreakdown), 0.36f);
+        pageLabelRow("Old NaN analysis actions (Save/Load/View/Convert)", {19.f, -74.f}, 0.21f);
+    }
+    void buildNanExtraPage() {
+        pageLabelRow("Subpixel Aids - Scanner Settings", {19.f, 80.f}, 0.29f);
+        struct R { const char* label; const char* key; int lo; int hi; SEL_MenuHandler minus; SEL_MenuHandler plus; };
+        R rows[3] = {
+            {"NAN: CONV WINDOW", "nan-conv-window", 1, 30, menu_selector(FrameWindowsPopup::onNanConvWindowMinus), menu_selector(FrameWindowsPopup::onNanConvWindowPlus)},
+            {"NAN: CONV CAP", "nan-conv-cap", 1, 10, menu_selector(FrameWindowsPopup::onNanConvCapMinus), menu_selector(FrameWindowsPopup::onNanConvCapPlus)},
+            {"NAN: FRAME CAP", "nan-frame-cap", 1, 30, menu_selector(FrameWindowsPopup::onNanFrameCapMinus), menu_selector(FrameWindowsPopup::onNanFrameCapPlus)},
+        };
+        float y = 52.f;
+        for (int i = 0; i < 3; ++i) {
+            pageLabelRow(rows[i].label, {19.f, y}, 0.27f);
+            auto val = fmt::format("{}", nanGet(rows[i].key, rows[i].lo));
+            if (auto* vl = label(m_root, val.c_str(), "bigFont.fnt", 0.34f, {185.f, y}, {0.5f, 0.5f}, 255)) m_pageNodes.push_back(vl);
+            pageButton("-", {145.f, y}, rows[i].minus, 0.25f);
+            pageButton("+", {225.f, y}, rows[i].plus, 0.25f);
+            y -= 25.f;
+        }
+        pageToggle("nan-skip-buffer-finding", "NAN: SKIP BUFFER FINDING:", {19.f, -28.f}, {230.f, -28.f});
+        pageToggle("nan-two-player-mode", "NAN: 2 PLAYER MODE:", {19.f, -48.f}, {230.f, -48.f});
+        pageToggle("nan-swift-checker", "SWIFT CHECKER:", {19.f, -68.f}, {230.f, -68.f});
+    }
+    void buildNanBufferPage() {
+        pageLabelRow("Subpixel Aids - Buffer Settings", {19.f, 80.f}, 0.29f);
+        struct R { const char* label; const char* key; int lo; int hi; SEL_MenuHandler minus; SEL_MenuHandler plus; };
+        R rows[4] = {
+            {"NAN: TRIAL SPEED", "nan-trial-speed", 1, 60, menu_selector(FrameWindowsPopup::onNanTrialMinus), menu_selector(FrameWindowsPopup::onNanTrialPlus)},
+            {"NAN: BUFFER SPEED", "nan-buffer-speed", 1, 60, menu_selector(FrameWindowsPopup::onNanBufSpeedMinus), menu_selector(FrameWindowsPopup::onNanBufSpeedPlus)},
+            {"NAN: BUFFER RADIUS", "nan-buffer-radius", 1, 60, menu_selector(FrameWindowsPopup::onNanBufRadMinus), menu_selector(FrameWindowsPopup::onNanBufRadPlus)},
+            {"NAN: BUFFER DEPTH", "nan-buffer-depth", 1, 60, menu_selector(FrameWindowsPopup::onNanBufDepthMinus), menu_selector(FrameWindowsPopup::onNanBufDepthPlus)},
+        };
+        float y = 54.f;
+        for (int i = 0; i < 4; ++i) {
+            pageLabelRow(rows[i].label, {19.f, y}, 0.28f);
+            auto val = fmt::format("{}", nanGet(rows[i].key, 4));
+            if (auto* vl = label(m_root, val.c_str(), "bigFont.fnt", 0.34f, {185.f, y}, {0.5f, 0.5f}, 255)) m_pageNodes.push_back(vl);
+            pageButton("-", {145.f, y}, rows[i].minus, 0.25f);
+            pageButton("+", {225.f, y}, rows[i].plus, 0.25f);
+            y -= 27.f;
+        }
+    }
+
     void buildPage() {
         // rebuild rows for current page inside right panel
         for (auto* n : m_pageNodes) if (n) n->removeFromParentAndCleanup(true);
@@ -2255,6 +2318,9 @@ protected:
         if (p == 13) { buildNanSettingsPage(); return; }
         if (p == 14) { buildWindowAnalysisPage(); return; }
         if (p == 15) { buildMoreNanSettingsPage(); return; }
+        if (p == 16) { buildAnalysisToolsPage(); return; }
+        if (p == 17) { buildNanExtraPage(); return; }
+        if (p == 18) { buildNanBufferPage(); return; }
         if (p == 3) {
             pageLabelRow("Max Window:", {19.f, 76.5f}, 0.32f);
             auto* spr = ButtonSprite::create(

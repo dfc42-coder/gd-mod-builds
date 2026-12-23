@@ -103,9 +103,6 @@ void Controller::refreshLayout(PlayLayer* layer) {
         if (layer->m_groundLayer) layer->m_groundLayer->setVisible(false);
         if (layer->m_groundLayer2) layer->m_groundLayer2->setVisible(false);
         if (layer->m_middleground) layer->m_middleground->setVisible(false);
-        if (auto* scene = cocos2d::CCDirector::get()->getRunningScene()) {
-            scene->setColor({0, 0, 0});
-        }
     } else {
         if (layer->m_background) layer->m_background->setVisible(true);
         if (layer->m_groundLayer) layer->m_groundLayer->setVisible(true);

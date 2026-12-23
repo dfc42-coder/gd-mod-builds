@@ -1,2 +1,2 @@
-# 3.61.0
-- Added Layout button on LevelInfoLayer (level page before playing) to toggle Layout Mode on/off with notification; layout background/ground black/null default; hides decorations and flattens gameplay objects gray. Includes v3.60 layout skeleton improvements, v3.59 disconnected window split detection, etc.
+# 3.62.0
+- Added old NaN menu pages from stream Y1xyBk9KC4U: Analysis Tools page (Save Analysis/Load Analysis/View Analysis/JSON to TXT); Scanner Settings page (NAN: CONV WINDOW, CONV CAP, FRAME CAP, SKIP BUFFER FINDING, 2 PLAYER MODE, SWIFT CHECKER); Buffer Settings page (NAN: TRIAL SPEED, BUFFER SPEED, BUFFER RADIUS, BUFFER DEPTH). Fixed compile scene setColor. Includes v3.61 layout button, v3.60 layout improvements, etc.
