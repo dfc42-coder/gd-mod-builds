@@ -918,7 +918,10 @@ void Controller::afterTick(PlayLayer* layer) {
     updateIntroCard(layer);
     if (m_playTag) {
         bool showTag = false;
-        try { showTag = Mod::get()->getSettingValue<bool>("play-tag") && MacroPlayback::playing(); } catch (...) {}
+        try {
+            bool hidePlaying = Mod::get()->getSettingValue<bool>("nan-hide-playing");
+            showTag = Mod::get()->getSettingValue<bool>("play-tag") && MacroPlayback::playing() && !hidePlaying;
+        } catch (...) {}
         m_playTag->setVisible(showTag);
     }
     if (!m_hud && countersOn()) buildHUD();

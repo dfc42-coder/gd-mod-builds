@@ -18,6 +18,53 @@
 using namespace geode::prelude;
 using namespace cocos2d;
 
+class ConfirmYesPopup : public geode::Popup {
+protected:
+    std::function<void()> m_yes;
+    std::string m_message;
+    void onYes(CCObject*) {
+        auto cb = m_yes;
+        this->onClose(nullptr);
+        if (cb) cb();
+    }
+    void onNo(CCObject*) { this->onClose(nullptr); }
+    bool init(std::string const& message, std::function<void()> yes) {
+        m_message = message;
+        m_yes = std::move(yes);
+        if (!Popup::init(360.f, 180.f, "GJ_square02.png")) return false;
+        this->setTitle("WARNING");
+        auto size = m_mainLayer->getContentSize();
+        auto* lbl = CCLabelBMFont::create(m_message.c_str(), "bigFont.fnt");
+        if (lbl) {
+            lbl->setScale(0.42f);
+            lbl->setAlignment(kCCTextAlignmentCenter);
+            lbl->setWidth(310.f);
+            lbl->setPosition({size.width / 2.f, size.height / 2.f + 8.f});
+            m_mainLayer->addChild(lbl);
+        }
+        auto* menu = CCMenu::create();
+        menu->setPosition({0.f, 0.f});
+        auto* yesSpr = ButtonSprite::create("Yes");
+        yesSpr->setScale(0.52f);
+        auto* yesBtn = CCMenuItemSpriteExtra::create(yesSpr, this, menu_selector(ConfirmYesPopup::onYes));
+        yesBtn->setPosition({size.width / 2.f + 65.f, 36.f});
+        menu->addChild(yesBtn);
+        auto* noSpr = ButtonSprite::create("Cancel");
+        noSpr->setScale(0.52f);
+        auto* noBtn = CCMenuItemSpriteExtra::create(noSpr, this, menu_selector(ConfirmYesPopup::onNo));
+        noBtn->setPosition({size.width / 2.f - 65.f, 36.f});
+        menu->addChild(noBtn);
+        m_mainLayer->addChild(menu);
+        return true;
+    }
+public:
+    static ConfirmYesPopup* create(std::string const& message, std::function<void()> yes) {
+        auto ret = new ConfirmYesPopup();
+        if (ret && ret->init(message, std::move(yes))) { ret->autorelease(); return ret; }
+        delete ret; return nullptr;
+    }
+};
+
 class MacroSelectPopup : public geode::Popup {
 protected:
     std::function<void(std::filesystem::path const&)> m_onPicked;
@@ -204,12 +251,25 @@ protected:
             cb(picked);
             return;
         }
-        std::string err;
-        if (MacroPlayback::loadFile(obj->getCString(), &err)) {
-            this->onClose(nullptr);
-        } else {
-            Notification::create("Macro load failed: " + err, NotificationIcon::Error, 2.5f)->show();
+        std::string picked = obj->getCString();
+        auto doLoad = [picked] {
+            std::string err;
+            if (MacroPlayback::loadFile(picked, &err)) {
+                Notification::create("Macro loaded", NotificationIcon::Success, 1.5f)->show();
+            } else {
+                Notification::create("Macro load failed: " + err, NotificationIcon::Error, 2.5f)->show();
+            }
+        };
+        int curActions = static_cast<int>(MacroPlayback::macroCount());
+        if (curActions > 0) {
+            auto* confirm = ConfirmYesPopup::create(fmt::format("Replace the current {} macro actions?", curActions), [this, doLoad] {
+                this->onClose(nullptr);
+                doLoad();
+            });
+            if (confirm) { confirm->show(); return; }
         }
+        this->onClose(nullptr);
+        doLoad();
     }
 public:
     static MacroSelectPopup* create(std::function<void(std::filesystem::path const&)> cb = {}) {
@@ -2168,5 +2228,12 @@ public:
 };
 
 void openFrameWindowsPopup() {
+    bool pauseOnOpen = false;
+    try { pauseOnOpen = Mod::get()->getSettingValue<bool>("nan-pause-on-open"); } catch (...) {}
+    if (pauseOnOpen) {
+        if (auto* pl = PlayLayer::get(); pl && !pl->m_isPaused) {
+            pl->pauseGame(false);
+        }
+    }
     if (auto p = FrameWindowsPopup::create()) p->show();
 }

@@ -180,6 +180,9 @@ class $modify(FrameWindowsPauseLayer, PauseLayer) {
     }
 
     void addPauseSettingsButton() {
+        bool showBtn = true;
+        try { showBtn = Mod::get()->getSettingValue<bool>("nan-pause-button"); } catch (...) {}
+        if (!showBtn) return;
         if (this->getChildByIDRecursive("lasokar.frame-windows/settings-button")) return;
         auto* sprite = CCSprite::createWithSpriteFrameName("GJ_optionsBtn_001.png");
         if (!sprite) sprite = CCSprite::createWithSpriteFrameName("GJ_optionsBtn02_001.png");

@@ -1,2 +1,3 @@
-# 3.45.0
-- Added remaining xDBot/Subpixel Aids SETTINGS pages from stream: More Settings page with Enable Dot Boxes, Record Playback Positions, Beginning Frame N, Ending Frame M, Log Recorded Positions, Force Cursor On Open, Button On Pause Menu, Pause On Open, Hide Labels On Render, Hide Playing Label, Hide Recording Label, CBF checkbox, Substep Divider +/-. NAN: Seq Step default 10 to match stream (3/12/10/12/0/0). Includes v3.44 Window Analysis/Find Best Window, v3.43 NAN settings + Load Macro browser, v3.42 auto align, etc.
+# 3.46.0
+- Wired Subpixel Aids settings into behavior: Load Macro now shows WARNING "Replace the current N macro actions?" with Cancel/Yes before replacing; Button On Pause Menu actually toggles pause settings button; Pause On Open pauses gameplay before opening menu; Hide Playing Label hides PLAY tag during playback; NAN: SEQ DEPTH controls auto-align retry depth (1-8, default3). More Settings page labels match stream.
+- Includes v3.45 More Settings page, v3.44 Window Analysis/Find Best Window, v3.43 NAN settings + Load Macro browser, v3.42 previous-click auto align, v3.41 Edit Macro editor, v3.40 per-click auto align, etc.

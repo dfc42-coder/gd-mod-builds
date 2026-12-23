@@ -919,6 +919,11 @@ bool loadLatest(std::string* error) {
     return false;
 }
 
+static int autoAlignMaxTries() {
+    try { return std::clamp(static_cast<int>(Mod::get()->getSettingValue<int64_t>("nan-seq-depth")), 1, 8); }
+    catch (...) { return 3; }
+}
+
 static bool isAutoMacroFile() {
     return g_state.path.filename().string() == "auto_macro.json";
 }
@@ -1058,7 +1063,7 @@ void tick(GJBaseGameLayer* base) {
                 return;
             }
         }
-        if (died && isAutoMacroFile() && g_state.autoFixTries < 3) {
+        if (died && isAutoMacroFile() && g_state.autoFixTries < autoAlignMaxTries()) {
             g_state.autoFixPending = true;
             g_state.autoFixDelay = 5;
         }
@@ -1122,7 +1127,7 @@ void tick(GJBaseGameLayer* base) {
     if (g_state.index >= g_state.inputs.size()) {
         g_state.playing = false;
         g_state.attemptActive = true;
-        if (isAutoMacroFile() && g_state.autoFixTries < 3) {
+        if (isAutoMacroFile() && g_state.autoFixTries < autoAlignMaxTries()) {
             g_state.autoFixPending = true;
             g_state.autoFixDelay = 120;
         }
@@ -1312,7 +1317,7 @@ void maybeAutoNormalize(std::vector<frame_windows::WindowResult> const& results)
     if (!enabled) { g_state.autoFixPending = false; return; }
     if (g_state.autoFixDelay > 0) { --g_state.autoFixDelay; return; }
     g_state.autoFixPending = false;
-    if (g_state.autoFixTries >= 3 || results.empty()) return;
+    if (g_state.autoFixTries >= autoAlignMaxTries() || results.empty()) return;
 
     auto inputs = g_state.inputs;
     std::vector<bool> used(inputs.size(), false);
@@ -1433,7 +1438,7 @@ void maybeAutoNormalize(std::vector<frame_windows::WindowResult> const& results)
         Notification::create("Auto-align save/load failed: " + err, NotificationIcon::Warning, 2.5f)->show();
         return;
     }
-    Notification::create(fmt::format("Auto-aligning clicks: shifted {} timing(s), retry {}/3", shifted, nextTry),
+    Notification::create(fmt::format("Auto-aligning clicks: shifted {} timing(s), retry {}/{}", shifted, nextTry, autoAlignMaxTries()),
                          NotificationIcon::Info, 2.2f)->show();
     geode::queueInMainThread([nextTry] {
         g_state.autoFixTries = nextTry;
