@@ -362,7 +362,7 @@ protected:
         }
         bool empty = m_inputs.empty();
         if (!empty) {
-            int selRow = clamp(m_selected, (m_page - 1) * 6, (m_page - 1) * 6 + 5) - (m_page - 1) * 6;
+            int selRow = std::clamp(m_selected, (m_page - 1) * 6, (m_page - 1) * 6 + 5) - (m_page - 1) * 6;
             auto* bg = CCScale9Sprite::create("square02b_001.png", {0,0,80,80});
             if (bg) {
                 bg->setContentSize({471.f, 65.f});
@@ -456,7 +456,31 @@ protected:
     void onRemoveInput(CCObject*) {
         if (m_inputs.empty()) return;
         clampSel();
-        m_inputs.erase(m_inputs.begin() + m_selected);
+        auto target = m_inputs[static_cast<std::size_t>(m_selected)];
+        int idx = m_selected;
+        // Remove whole click set: a press/hold and its matching release together.
+        if (target.down) {
+            for (int j = idx + 1; j < static_cast<int>(m_inputs.size()); ++j) {
+                if (!m_inputs[static_cast<std::size_t>(j)].down &&
+                    m_inputs[static_cast<std::size_t>(j)].button == target.button &&
+                    m_inputs[static_cast<std::size_t>(j)].player2 == target.player2) {
+                    m_inputs.erase(m_inputs.begin() + j);
+                    break;
+                }
+            }
+            m_inputs.erase(m_inputs.begin() + idx);
+        } else {
+            for (int j = idx - 1; j >= 0; --j) {
+                if (m_inputs[static_cast<std::size_t>(j)].down &&
+                    m_inputs[static_cast<std::size_t>(j)].button == target.button &&
+                    m_inputs[static_cast<std::size_t>(j)].player2 == target.player2) {
+                    m_inputs.erase(m_inputs.begin() + idx);
+                    idx = j;
+                    break;
+                }
+            }
+            m_inputs.erase(m_inputs.begin() + idx);
+        }
         clampSel();
         rebuild();
     }
@@ -1750,14 +1774,20 @@ protected:
         }
     }
     void onSavePanel(CCObject*) {
-        if (MacroRecorder::hasRecording()) {
-            std::string err;
+        std::string err;
+        if (MacroRecorder::recording() || MacroRecorder::hasRecording()) {
             if (!MacroRecorder::saveDefault(&err)) {
-                Notification::create("Save failed: " + err, NotificationIcon::Error, 2.0f)->show();
+                Notification::create("Macro save failed: " + err, NotificationIcon::Error, 2.2f)->show();
             }
-        } else {
-            frame_windows::Controller::get().saveResultsTo("window_counter_results.json");
+            return;
         }
+        if (MacroPlayback::hasMacro()) {
+            if (!MacroPlayback::applyInputs(MacroPlayback::inputsSnapshot(), &err)) {
+                Notification::create("Macro save failed: " + err, NotificationIcon::Error, 2.2f)->show();
+            }
+            return;
+        }
+        Notification::create("No macro to save", NotificationIcon::Info, 1.8f)->show();
     }
     void onEditPanel(CCObject*) {
         if (auto* p = MacroEditPopup::create()) p->show();

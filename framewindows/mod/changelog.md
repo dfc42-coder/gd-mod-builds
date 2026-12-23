@@ -1,2 +1,2 @@
-# 3.51.0
-- Replaced Edit Macro page with xDBot-style standalone MacroEditPopup matching xDBot macro_editor layout: 438x247 popup, Edit Macro gold title, Inputs count, Empty/No Input, 6 rows/page with Frame/Button/Action/Player columns and separators, Selected Input panel with Frame text input + arrow buttons for Frame/Button/Action/Player, plus/delete, Apply/Merge/Clear, page arrows and page input, yellow selected row highlight; wired Apply via MacroPlayback::applyInputs, Merge with mergeFileInto. Main popup background changed from blue to grayer {96,101,112}.
+# 3.52.0
+- Macro panel Save now saves the macro only (recorded or loaded/edited macro), never window results; window counting remains the final step after macro cleanup. Edit Macro delete removes whole click sets (press+release matching pair) instead of leaving orphan holds/releases. Includes xDBot-style MacroEditPopup port and gray background from v3.51.0.
