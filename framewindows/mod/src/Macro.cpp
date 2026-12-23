@@ -965,7 +965,7 @@ void start() {
 }
 
 void tick(GJBaseGameLayer* base) {
-    if (!g_state.playing || !g_state.loaded) return;
+    if (!g_state.loaded || !(g_state.playing || g_state.attemptActive)) return;
     auto* pl = typeinfo_cast<PlayLayer*>(base);
     auto& controller = frame_windows::Controller::get();
     if (!pl || pl != PlayLayer::get()) {
@@ -999,10 +999,12 @@ void tick(GJBaseGameLayer* base) {
         }
         return;
     }
+    if (!g_state.playing) return;
     if (!controller.allowMacroPlayback(pl)) return;
     int cur = physicsFrame(pl);
     if (cur < g_state.lastFrame) {
         g_state.index = 0;
+        g_state.lateInputs = 0;
     }
     g_state.lastFrame = cur;
     int frameOffset = 0;
