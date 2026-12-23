@@ -1182,7 +1182,7 @@ bool saveGdr2(std::vector<MacroInput> const& inputs, std::filesystem::path const
         rep.framerate = 240.f;
         if (auto* pl = PlayLayer::get(); pl && pl->m_level) {
             rep.levelInfo.name = pl->m_level->m_levelName;
-            rep.levelInfo.id = static_cast<std::uint32_t>(std::max(0, pl->m_level->m_levelID));
+            rep.levelInfo.id = static_cast<std::uint32_t>(std::max(0, static_cast<int>(pl->m_level->m_levelID)));
         }
         rep.inputs.reserve(inputs.size());
         for (auto const& in : inputs) {
