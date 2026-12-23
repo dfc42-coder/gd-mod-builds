@@ -116,14 +116,14 @@ Level::Level(std::string const& lvlString) {
 void Level::updateMovingObjects(int frameIndex) {
 	if (movableObjects.empty()) return;
 	// Reset offsets for objects that may have been moved in a discarded branch.
-	for (auto* o : movableObjects) o->pos = o->basePos;
+	for (auto* o : movableObjects) (*o)->pos = (*o)->basePos;
 	if (moveTriggers.empty()) return;
 
 	for (auto* o : movableObjects) {
 		Vec2D total{0.f, 0.f};
 		for (auto const& t : moveTriggers) {
 			bool match = false;
-			for (int g : o->groups) if (g == t.targetGroup) { match = true; break; }
+			for (int g : (*o)->groups) if (g == t.targetGroup) { match = true; break; }
 			if (!match) continue;
 			int start = -1;
 			for (int i = 1; i < static_cast<int>(gameStates.size()); ++i) {
@@ -145,8 +145,8 @@ void Level::updateMovingObjects(int frameIndex) {
 			total.x += t.dx * static_cast<float>(progress);
 			total.y += t.dy * static_cast<float>(progress);
 		}
-		o->offset = total;
-		o->pos = o->basePos + total;
+		(*o)->offset = total;
+		(*o)->pos = (*o)->basePos + total;
 	}
 }
 
