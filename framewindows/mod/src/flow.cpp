@@ -200,6 +200,8 @@ void Controller::resetAll() {
     m_resetDepth = 0;
     m_blockRestarts = false;
     m_platformer = false;
+    m_dynamicLevel = false;
+    m_dynamicWarned = false;
     m_started = false;
     m_attemptDone = false;
     m_alrDied = false;

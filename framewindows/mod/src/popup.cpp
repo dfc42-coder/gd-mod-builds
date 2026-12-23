@@ -497,25 +497,37 @@ int g_nanBestTask = 1;
 double g_nanBestX = 0.0;
 double g_nanBestG = 0.0;
 int g_nanCurrentTask = 15;
+double nanTaskSpacing() {
+    int step = 10;
+    try { step = static_cast<int>(Mod::get()->getSettingValue<int64_t>("nan-seq-step")); } catch (...) {}
+    return std::clamp(step, 1, 100) / 100.0;
+}
+int nanTaskCount() {
+    int within = 12;
+    try { within = static_cast<int>(Mod::get()->getSettingValue<int64_t>("nan-seq-within")); } catch (...) {}
+    return std::clamp(within * 2 + 7, 5, 61);
+}
 void initNanTasks() {
     if (!g_nanTasks.empty()) return;
+    const double spacing = nanTaskSpacing();
+    const int wanted = nanTaskCount();
     auto& results = frame_windows::Controller::get().results();
     if (!results.empty()) {
-        int n = std::min<int>(31, static_cast<int>(results.size()));
+        int n = std::min<int>(wanted, static_cast<int>(results.size()));
         for (int i = 0; i < n; ++i) {
             auto const& r = results[static_cast<std::size_t>(i)];
             NanTask t;
-            t.x = (i + 1) * 0.1;
+            t.x = (i + 1) * spacing;
             t.width = std::max(0.1, r.pressWindow > 0.0 ? r.pressWindow : (r.earlierWindow + r.laterWindow));
             t.reach = (r.earlierWindow + r.laterWindow) > 0.0 ? r.laterWindow / (r.earlierWindow + r.laterWindow) : 0.11506;
             t.complete = r.pressWindow > 0.0;
             g_nanTasks.push_back(t);
         }
     }
-    while (g_nanTasks.size() < 31) {
+    while (static_cast<int>(g_nanTasks.size()) < wanted) {
         int i = static_cast<int>(g_nanTasks.size());
         NanTask t;
-        t.x = (i + 1) * 0.1;
+        t.x = (i + 1) * spacing;
         t.width = std::round((4.0 + ((i * 7) % 5) * 0.8) * 10.0) / 10.0;
         t.reach = 0.11506;
         t.complete = i < 2;
@@ -1802,7 +1814,7 @@ protected:
             return;
         }
         pageLabelRow("FIND BEST WINDOW", {19.f, 80.f}, 0.32f);
-        auto hdr = fmt::format("Group {} | {} candidates | Spacing 0.1 frames", g_nanGroup, g_nanTasks.size());
+        auto hdr = fmt::format("Group {} | {} candidates | Spacing {:.2f} frames", g_nanGroup, g_nanTasks.size(), nanTaskSpacing());
         pageLabelRow(hdr.c_str(), {19.f, 64.f}, 0.21f);
         pageLabelRow("x starts at 0.1 frames from the chosen end", {19.f, 51.f}, 0.20f);
         pageButton("L (sigma/s)", {55.f, 34.f}, menu_selector(FrameWindowsPopup::onNanCycleL), 0.28f);

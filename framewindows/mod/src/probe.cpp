@@ -1048,6 +1048,10 @@ bool Controller::scanClick(PlayLayer* layer, ClickJob& job) {
         !job.canScan || !job.activated) {
         return false;
     }
+    if (m_dynamicLevel && !m_dynamicWarned) {
+        m_dynamicWarned = true;
+        Notification::create("Dynamic triggers detected: playback verdict is authoritative; snapshot probe counts are approximate", NotificationIcon::Info, 2.5f)->show();
+    }
     struct NextGuard { Controller* self; ~NextGuard() { self->m_scanNextInputFrame = -1; } } nextGuard{this};
     if (MacroPlayback::activeAttempt()) {
         std::int64_t nextFrame = -1;

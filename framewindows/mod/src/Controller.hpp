@@ -432,6 +432,8 @@ private:
     bool m_levelDone = false;
     bool m_blockRestarts = false;
     bool m_platformer = false;
+    bool m_dynamicLevel = false;
+    bool m_dynamicWarned = false;
     bool m_soundsReady = false;
     std::uint32_t m_soundSerial = 0;
     bool m_started = false;

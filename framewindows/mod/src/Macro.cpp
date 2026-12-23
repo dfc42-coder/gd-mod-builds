@@ -1119,10 +1119,17 @@ void tick(GJBaseGameLayer* base) {
     } catch (...) { frameOffset = 0; }
     frameOffset = std::clamp(frameOffset, -1, 1);
     if (isAutoMacroFile()) frameOffset += g_state.autoOffset;
+    int beganOff = 0, endedOff = 0;
+    try {
+        beganOff = static_cast<int>(Mod::get()->getSettingValue<int64_t>("nan-input-began"));
+        endedOff = static_cast<int>(Mod::get()->getSettingValue<int64_t>("nan-input-ended"));
+    } catch (...) {}
+    beganOff = std::clamp(beganOff, -5, 5);
+    endedOff = std::clamp(endedOff, -5, 5);
     g_state.currentOffset = frameOffset;
     while (g_state.index < g_state.inputs.size() &&
-           g_state.inputs[g_state.index].frame + frameOffset <= cur) {
-        const int scheduled = g_state.inputs[g_state.index].frame + frameOffset;
+           g_state.inputs[g_state.index].frame + frameOffset + (g_state.inputs[g_state.index].down ? beganOff : endedOff) <= cur) {
+        const int scheduled = g_state.inputs[g_state.index].frame + frameOffset + (g_state.inputs[g_state.index].down ? beganOff : endedOff);
         if (cur - scheduled > 3) ++g_state.lateInputs;
         auto const& in = g_state.inputs[g_state.index++];
         // GJBaseGameLayer::handleButton already applies game variable "0010";

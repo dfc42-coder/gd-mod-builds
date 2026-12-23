@@ -1,2 +1,2 @@
-# 3.48.0
-- Consolidation pass (Gemini plan): explicit playback verdicts (OK, DIED_AT_FRAME_X, NEVER_REACHED_END) in MacroPlayback; inputs-finished now waits for real level end before OK; autosave remains complete-only. Wired nan-hide-recording notification suppression, hid deferred UI-only settings from More Settings page keeping pause button/pause-on-open/hide playing/hide recording/CBF/substep divider. Includes v3.47 gd-sim/recorder/audit fixes.
+# 3.49.0
+- Wired nan-input-began/ended into MacroPlayback press/release frame offsets; nan-seq-step/within drive Window Analysis candidate spacing/count; detect dynamic triggers (Move/Rotate/Follow/Scale/Toggle/Spawn) and warn that playback verdict is authoritative while snapshot probe is approximate. Includes v3.48 verdicts + deferred settings cleanup, v3.47 Gemini audit fixes, etc.
