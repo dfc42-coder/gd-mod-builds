@@ -117,7 +117,7 @@ void Level::updateMovingObjects(int frameIndex) {
 	if (movableIndices.empty()) return;
 	for (auto [si, oi] : movableIndices) {
 		auto& oc = sections[si][oi];
-		(*oc).pos = (*oc).basePos;
+		(oc)->pos = (oc)->basePos;
 	}
 	if (moveTriggers.empty()) return;
 	struct ActiveTrig { int idx; int start; float scale; };
@@ -151,13 +151,13 @@ void Level::updateMovingObjects(int frameIndex) {
 		for (auto const& a : active) {
 			auto const& t = moveTriggers[a.idx];
 			bool match = false;
-			for (int g : (*oc).groups) if (g == t.targetGroup) { match = true; break; }
+			for (int g : (oc)->groups) if (g == t.targetGroup) { match = true; break; }
 			if (!match) continue;
 			total.x += t.dx * a.scale;
 			total.y += t.dy * a.scale;
 		}
-		(*oc).offset = total;
-		(*oc).pos = (*oc).basePos + total;
+		(oc)->offset = total;
+		(oc)->pos = (oc)->basePos + total;
 	}
 }
 
