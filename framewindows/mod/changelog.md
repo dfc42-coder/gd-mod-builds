@@ -1,2 +1,2 @@
-# 3.56.0
-- Removed automatic pause-on-open behavior from openFrameWindowsPopup so clicking/opening the menu does not stop active macro playback, recording, or render preview; playing/rendering state is preserved. Includes v3.55 GDH-style frame fixes (positions + optional velocity restore, practice trim, JSON persistence), v3.54 gdr2 export, v3.53 strict level matching + pause HUD above PauseLayer, v3.52 xDBot Edit Macro popup, etc.
+# 3.57.0
+- Frame fixes now match xDBot more closely: stores player position + normalized rotation for P1/P2 (plus optional Y velocity), records only when frame-fixes enabled respecting frame-fixes-limit spacing (default 240), applies rotation and positions on playback, persisted/parsed in JSON frameFixes. Includes v3.56 remove pause-on-open stop, v3.55 frame fixes, v3.54 gdr2, v3.53 strict matching + pause HUD.

@@ -682,9 +682,11 @@ bool loadFile(std::filesystem::path const& path, std::string* error) {
                     fx.p1x = item.contains("p1x") ? static_cast<float>(item["p1x"].asDouble().unwrapOr(0.0)) : 0.f;
                     fx.p1y = item.contains("p1y") ? static_cast<float>(item["p1y"].asDouble().unwrapOr(0.0)) : 0.f;
                     fx.p1vy = item.contains("p1vy") ? static_cast<float>(item["p1vy"].asDouble().unwrapOr(0.0)) : 0.f;
+                    fx.p1r = item.contains("p1r") ? static_cast<float>(item["p1r"].asDouble().unwrapOr(0.0)) : 0.f;
                     fx.p2x = item.contains("p2x") ? static_cast<float>(item["p2x"].asDouble().unwrapOr(0.0)) : 0.f;
                     fx.p2y = item.contains("p2y") ? static_cast<float>(item["p2y"].asDouble().unwrapOr(0.0)) : 0.f;
                     fx.p2vy = item.contains("p2vy") ? static_cast<float>(item["p2vy"].asDouble().unwrapOr(0.0)) : 0.f;
+                    fx.p2r = item.contains("p2r") ? static_cast<float>(item["p2r"].asDouble().unwrapOr(0.0)) : 0.f;
                     g_state.frameFixes.push_back(fx);
                 }
             }
@@ -1151,10 +1153,12 @@ void tick(GJBaseGameLayer* base) {
         auto const& fx = g_state.frameFixes[g_state.frameFixIndex++];
         if (pl->m_player1) {
             pl->m_player1->setPosition({fx.p1x, fx.p1y});
+            if (fx.p1r != 0.f) pl->m_player1->setRotation(fx.p1r);
             if (useVelFix) pl->m_player1->m_yVelocity = fx.p1vy;
         }
         if (pl->m_player2) {
             pl->m_player2->setPosition({fx.p2x, fx.p2y});
+            if (fx.p2r != 0.f) pl->m_player2->setRotation(fx.p2r);
             if (useVelFix) pl->m_player2->m_yVelocity = fx.p2vy;
         }
     }
@@ -1264,8 +1268,8 @@ bool applyInputs(std::vector<MacroInput> const& newInputs, std::string* error) {
     for (auto const& fx : g_state.frameFixes) {
         fixesArr.push(matjson::makeObject({
             {"frame", fx.frame},
-            {"p1x", fx.p1x}, {"p1y", fx.p1y}, {"p1vy", fx.p1vy},
-            {"p2x", fx.p2x}, {"p2y", fx.p2y}, {"p2vy", fx.p2vy},
+            {"p1x", fx.p1x}, {"p1y", fx.p1y}, {"p1vy", fx.p1vy}, {"p1r", fx.p1r},
+            {"p2x", fx.p2x}, {"p2y", fx.p2y}, {"p2vy", fx.p2vy}, {"p2r", fx.p2r},
         }));
     }
     auto root = matjson::makeObject({

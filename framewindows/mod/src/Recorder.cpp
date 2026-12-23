@@ -117,11 +117,15 @@ void recordFrameFix(int frame, PlayerObject* p1, PlayerObject* p2) {
     if (!g_recording || !p1) return;
     MacroFrameFix fx;
     fx.frame = std::max(0, frame);
+    auto normRot = [](float r) {
+        while (r < 0.f || r > 360.f) r += (r < 0.f ? 360.f : -360.f);
+        return r;
+    };
     auto pos1 = p1->getPosition();
-    fx.p1x = pos1.x; fx.p1y = pos1.y; fx.p1vy = p1->m_yVelocity;
+    fx.p1x = pos1.x; fx.p1y = pos1.y; fx.p1vy = p1->m_yVelocity; fx.p1r = normRot(p1->getRotation());
     if (p2) {
         auto pos2 = p2->getPosition();
-        fx.p2x = pos2.x; fx.p2y = pos2.y; fx.p2vy = p2->m_yVelocity;
+        fx.p2x = pos2.x; fx.p2y = pos2.y; fx.p2vy = p2->m_yVelocity; fx.p2r = normRot(p2->getRotation());
     }
     if (!g_fixes.empty() && g_fixes.back().frame == fx.frame) g_fixes.back() = fx;
     else g_fixes.push_back(fx);
@@ -171,8 +175,8 @@ bool save(std::filesystem::path const& path, std::string* error) {
         for (auto const& fx : g_fixes) {
             fixesArr.push(matjson::makeObject({
                 {"frame", fx.frame},
-                {"p1x", fx.p1x}, {"p1y", fx.p1y}, {"p1vy", fx.p1vy},
-                {"p2x", fx.p2x}, {"p2y", fx.p2y}, {"p2vy", fx.p2vy},
+                {"p1x", fx.p1x}, {"p1y", fx.p1y}, {"p1vy", fx.p1vy}, {"p1r", fx.p1r},
+                {"p2x", fx.p2x}, {"p2y", fx.p2y}, {"p2vy", fx.p2vy}, {"p2r", fx.p2r},
             }));
         }
         auto root = matjson::makeObject({

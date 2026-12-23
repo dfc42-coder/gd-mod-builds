@@ -8,8 +8,8 @@ namespace frame_windows { struct WindowResult; }
 
 struct MacroFrameFix {
     int frame = 0;
-    float p1x = 0.f, p1y = 0.f, p1vy = 0.f;
-    float p2x = 0.f, p2y = 0.f, p2vy = 0.f;
+    float p1x = 0.f, p1y = 0.f, p1vy = 0.f, p1r = 0.f;
+    float p2x = 0.f, p2y = 0.f, p2vy = 0.f, p2r = 0.f;
 };
 
 struct MacroInput {
