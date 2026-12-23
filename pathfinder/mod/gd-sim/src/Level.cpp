@@ -75,8 +75,8 @@ Level::Level(std::string const& lvlString) {
 		if (obj[1] == "901") {
 			MoveTrigger t;
 			t.pos = { stod_def(obj[2], 0.f), stod_def(obj[3], 0.f) };
-			t.dx = stod_def(obj[28], 0.f) * 30.f;
-			t.dy = stod_def(obj[29], 0.f) * 30.f;
+			t.dx = stod_def(obj[28], 0.f);
+			t.dy = stod_def(obj[29], 0.f);
 			t.duration = stod_def(obj[10], 0.f);
 			t.targetGroup = atoi(obj[51].c_str());
 			t.touchTriggered = obj[11] == "1";
@@ -102,10 +102,10 @@ Level::Level(std::string const& lvlString) {
 		}
 	}
 
-	// Collect objects that can be moved by group-based move triggers.
-	for (auto& section : sections) {
-		for (auto& o : section) {
-			if (!o->groups.empty()) movableObjects.push_back(&o);
+	// Collect movable objects by section/index (copy-safe, no dangling pointers).
+	for (size_t si = 0; si < sections.size(); ++si) {
+		for (size_t oi = 0; oi < sections[si].size(); ++oi) {
+			if (!sections[si][oi]->groups.empty()) movableIndices.push_back({si, oi});
 		}
 	}
 
@@ -114,39 +114,50 @@ Level::Level(std::string const& lvlString) {
 }
 
 void Level::updateMovingObjects(int frameIndex) {
-	if (movableObjects.empty()) return;
-	// Reset offsets for objects that may have been moved in a discarded branch.
-	for (auto* o : movableObjects) (*o)->pos = (*o)->basePos;
+	if (movableIndices.empty()) return;
+	for (auto [si, oi] : movableIndices) {
+		auto& oc = sections[si][oi];
+		(*oc).pos = (*oc).basePos;
+	}
 	if (moveTriggers.empty()) return;
-
-	for (auto* o : movableObjects) {
-		Vec2D total{0.f, 0.f};
-		for (auto const& t : moveTriggers) {
-			bool match = false;
-			for (int g : (*o)->groups) if (g == t.targetGroup) { match = true; break; }
-			if (!match) continue;
-			int start = -1;
-			for (int i = 1; i < static_cast<int>(gameStates.size()); ++i) {
-				auto const& st = gameStates[i];
-				bool xReached = st.pos.x >= t.pos.x - 15.f;
-				bool yReached = !t.touchTriggered || std::abs(st.pos.y - t.pos.y) <= 45.f;
-				if (xReached && yReached) { start = i; break; }
-			}
-			if (start < 0) continue;
-			double durationFrames = static_cast<double>(t.duration) * 240.0;
-			double progress = durationFrames <= 0.0 ? 1.0 : (static_cast<double>(frameIndex - start)) / durationFrames;
-			progress = std::clamp(progress, 0.0, 1.0);
-			// Basic easing approximation matching common GD easing modes.
-			if (t.easing >= 1 && t.easing <= 3) {
-				if (t.easing == 1) progress = progress * progress;
-				else if (t.easing == 2) progress = 1.0 - (1.0 - progress) * (1.0 - progress);
-				else progress = progress * progress * (3.0 - 2.0 * progress);
-			}
-			total.x += t.dx * static_cast<float>(progress);
-			total.y += t.dy * static_cast<float>(progress);
+	struct ActiveTrig { int idx; int start; float scale; };
+	std::vector<ActiveTrig> active;
+	for (int ti = 0; ti < static_cast<int>(moveTriggers.size()); ++ti) {
+		auto const& t = moveTriggers[ti];
+		int first = -1;
+		// Activation frame can only move forward while the timeline grows; scan history.
+		for (int i = static_cast<int>(gameStates.size()) - 1; i >= 1; --i) {
+			auto const& st = gameStates[i];
+			bool xReached = st.pos.x >= t.pos.x - 15.f;
+			bool yReached = !t.touchTriggered || std::abs(st.pos.y - t.pos.y) <= 45.f;
+			if (!(xReached && yReached)) break;
+			first = i;
 		}
-		(*o)->offset = total;
-		(*o)->pos = (*o)->basePos + total;
+		if (first < 0) continue;
+		double durationFrames = static_cast<double>(t.duration) * 240.0;
+		double progress = durationFrames <= 0.0 ? 1.0 : (static_cast<double>(frameIndex - first)) / durationFrames;
+		progress = std::clamp(progress, 0.0, 1.0);
+		if (t.easing >= 1 && t.easing <= 3) {
+			if (t.easing == 1) progress = progress * progress;
+			else if (t.easing == 2) progress = 1.0 - (1.0 - progress) * (1.0 - progress);
+			else progress = progress * progress * (3.0 - 2.0 * progress);
+		}
+		active.push_back({ti, first, static_cast<float>(progress)});
+	}
+	if (active.empty()) return;
+	for (auto [si, oi] : movableIndices) {
+		auto& oc = sections[si][oi];
+		Vec2D total{0.f, 0.f};
+		for (auto const& a : active) {
+			auto const& t = moveTriggers[a.idx];
+			bool match = false;
+			for (int g : (*oc).groups) if (g == t.targetGroup) { match = true; break; }
+			if (!match) continue;
+			total.x += t.dx * a.scale;
+			total.y += t.dy * a.scale;
+		}
+		(*oc).offset = total;
+		(*oc).pos = (*oc).basePos + total;
 	}
 }
 
@@ -159,19 +170,24 @@ Player& Level::runFrame(bool pressed, float dt) {
 
 	p.dt = dt;
 	p.preCollision(pressed);
+	if (sections.empty()) {
+		if (!p.dead) p.postCollision();
+		gameStates.push_back(p);
+		return gameStates.back();
+	}
 	updateMovingObjects(static_cast<int>(gameStates.size()));
 
 	// Objects from previous, current, and next section are all collision tested
 	size_t sectionIdx = std::min(std::max(0, (int)(p.pos.x / sectionSize)), (int)sections.size() - 1);
 	auto prevSection = &sections[sectionIdx == 0 ? 0 : sectionIdx - 1];
 	auto currSection = &sections[sectionIdx];
-	auto nextSection = &sections[sectionIdx + 1 >= sections.size() - 1 ? sections.size() - 1 : sectionIdx + 1];
+	auto nextSection = &sections[sectionIdx + 1 >= sections.size() ? sections.size() - 1 : sectionIdx + 1];
 
 	// If at start or end of level, previous/next section is invalid so don't use it
 	std::vector<ObjectContainer>* sections[3] = { prevSection, nullptr, nullptr };
-	if (&currSection != &prevSection)
+	if (currSection != prevSection)
 		sections[1] = currSection;
-	if (&nextSection != &currSection)
+	if (nextSection != currSection)
 		sections[2] = nextSection;
 
 	// Blocks are hazards processed separately

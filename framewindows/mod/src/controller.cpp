@@ -514,15 +514,14 @@ void Controller::afterJump(
         return;
     }
 
-    if (m_phase != Phase::Recording || m_attemptDone || !m_started) return;
-
     const auto atFrame = rawFrame(m_level);
-    if (MacroRecorder::recording() && !m_macroPlayingInput && accepted) {
+    if (MacroRecorder::recording() && !m_macroPlayingInput && !m_attemptDone) {
         int frameOffset = 0;
         try { frameOffset = std::stoi(Mod::get()->getSettingValue<std::string>("macro-frame-offset")); } catch (...) {}
         MacroRecorder::record(static_cast<int>(atFrame) + 1 - std::clamp(frameOffset, -1, 1),
                               down, static_cast<int>(button), !isPlayer1);
     }
+    if (m_phase != Phase::Recording || m_attemptDone || !m_started) return;
 
     InputEvent event;
     event.frame = atFrame;

@@ -23,7 +23,7 @@ class Level {
 		int easing = 0;
 	};
 	std::vector<MoveTrigger> moveTriggers;
-	std::vector<ObjectContainer*> movableObjects;
+	std::vector<std::pair<size_t, size_t>> movableIndices;
 	void updateMovingObjects(int frameIndex);
  public:
  	/**

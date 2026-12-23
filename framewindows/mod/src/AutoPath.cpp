@@ -3,6 +3,7 @@
 #include <Level.hpp>
 #include <Player.hpp>
 #include <thread>
+#include <chrono>
 #include <atomic>
 #include <algorithm>
 #include <random>
@@ -50,17 +51,22 @@ int tryInputs(L2& lvl, std::set<uint16_t> inputs) {
 RouteResult findRoute(std::string const& lvlString) {
     RouteResult out;
     L2 lvl(lvlString);
+    if (lvl.gameStates.empty() || lvl.sections.empty() || lvl.length <= 0.f) return out;
     std::random_device rd;
     std::mt19937 rng(rd());
     std::uniform_int_distribution<int> dist(0, 999);
     int trueBest = 0, fail = 1, numAway = 1000;
     L2 lvlBest = lvl;
+    int outerIterations = 0;
+    auto const deadline = std::chrono::steady_clock::now() + std::chrono::seconds(20);
     while (lvl.gameStates.back().pos.x < lvl.length) {
         if (g_stop.load()) break;
+        if (++outerIterations > 5000 || std::chrono::steady_clock::now() > deadline) break;
         auto frame = lvl.currentFrame();
         std::set<uint16_t> bestInputs;
         int bestFrame = frame;
         for (int i = 0; i < 300; ++i) {
+            if (g_stop.load() || (i % 20 == 0 && std::chrono::steady_clock::now() > deadline)) break;
             std::set<uint16_t> inputs;
             for (int j = 0; j < 30; ++j) inputs.insert(frame + dist(rng));
             int nf = tryInputs(lvl, inputs);
@@ -103,7 +109,6 @@ RouteResult findRoute(std::string const& lvlString) {
 }
 
 void runAuto(std::string levelString, std::string levelName, int levelId, bool autoPlayAfter) {
-    g_running.store(true);
     auto route = findRoute(levelString);
     g_running.store(false);
     if (g_stop.load() || !route.ok || route.events.empty()) {
@@ -164,11 +169,12 @@ void stop() {
 }
 
 void start(GJGameLevel* level, bool autoPlayAfter) {
-    if (g_running.load()) {
+    if (g_running.exchange(true)) {
         Notification::create("Auto Pathfinder already running", NotificationIcon::Info, 1.5f)->show();
         return;
     }
     if (!level || level->m_levelString.empty()) {
+        g_running.store(false);
         Notification::create("Enter a level first", NotificationIcon::Warning, 2.0f)->show();
         return;
     }

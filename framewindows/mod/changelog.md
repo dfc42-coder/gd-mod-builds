@@ -1,3 +1,2 @@
-# 3.46.0
-- Wired Subpixel Aids settings into behavior: Load Macro now shows WARNING "Replace the current N macro actions?" with Cancel/Yes before replacing; Button On Pause Menu actually toggles pause settings button; Pause On Open pauses gameplay before opening menu; Hide Playing Label hides PLAY tag during playback; NAN: SEQ DEPTH controls auto-align retry depth (1-8, default3). More Settings page labels match stream.
-- Includes v3.45 More Settings page, v3.44 Window Analysis/Find Best Window, v3.43 NAN settings + Load Macro browser, v3.42 previous-click auto align, v3.41 Edit Macro editor, v3.40 per-click auto align, etc.
+# 3.47.0
+- Applied Gemini audit fixes: gd-sim movable objects copy-safe indices (no dangling pointers), empty sections guard, runFrame section pointer comparisons/bounds fixed, Move trigger dx/dy no 30x scaling, optimized trigger activation caching, AutoPath thread guard/time+iteration caps/stop checks; recorder captures releases/buffered inputs before phase/started gate; auto-align won't retrigger after level end; includes v3.46 UI wiring.

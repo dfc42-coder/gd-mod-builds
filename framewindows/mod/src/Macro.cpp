@@ -1312,6 +1312,10 @@ bool normalizeWithResults(std::vector<frame_windows::WindowResult> const& result
 
 void maybeAutoNormalize(std::vector<frame_windows::WindowResult> const& results) {
     if (!g_state.autoFixPending || !g_state.loaded || !isAutoMacroFile()) return;
+    if (auto* pl = PlayLayer::get(); pl && (pl->m_levelEndAnimationStarted || pl->m_levelDone)) {
+        g_state.autoFixPending = false;
+        return;
+    }
     bool enabled = true;
     try { enabled = Mod::get()->getSettingValue<bool>("auto-align-macro"); } catch (...) {}
     if (!enabled) { g_state.autoFixPending = false; return; }
