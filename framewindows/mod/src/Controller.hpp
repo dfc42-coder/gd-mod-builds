@@ -12,6 +12,7 @@ public:
     }
     void startLevel(PlayLayer* layer);
     void refreshLayout(PlayLayer* layer);
+    void applyLayoutObject(GameObject* obj);
     bool layoutMode() const;
     bool optimizeMeasuring() const;
     bool cbfPrecision() const;

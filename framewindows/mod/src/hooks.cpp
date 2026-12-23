@@ -743,17 +743,14 @@ class $modify(FrameWindowsPlayLayer, PlayLayer) {
             PlayLayer::addObject(obj);
             return;
         }
-        // xDBot-style layout: flat colors, no glow, skip decoration objects.
-        obj->m_activeMainColorID = -1;
-        obj->m_activeDetailColorID = -1;
-        obj->m_baseUsesHSV = false;
-        obj->m_detailUsesHSV = false;
-        obj->m_hasNoGlow = true;
-        if (obj->m_objectType == GameObjectType::Decoration || obj->m_objectID == 2065) {
+        // Layout skeleton: hide decorations, flat gray gameplay objects.
+        if (obj->m_isDecoration || obj->m_isDecoration2 ||
+            obj->m_objectType == GameObjectType::Decoration || obj->m_objectID == 2065) {
             obj->m_isHide = true;
             obj->setVisible(false);
             return;
         }
+        frame_windows::Controller::get().applyLayoutObject(obj);
         PlayLayer::addObject(obj);
     }
 

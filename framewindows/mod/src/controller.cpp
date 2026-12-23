@@ -68,15 +68,64 @@ bool Controller::cbfPrecision() const {
     return false;
 }
 
+void Controller::applyLayoutObject(GameObject* obj) {
+    if (!obj) return;
+    obj->m_hasNoGlow = true;
+    obj->m_activeMainColorID = -1;
+    obj->m_activeDetailColorID = -1;
+    obj->m_baseUsesHSV = false;
+    obj->m_detailUsesHSV = false;
+    // Hide non-gameplay decoration / art objects for a clean layout skeleton.
+    bool deco = obj->m_isDecoration || obj->m_isDecoration2 ||
+                obj->m_objectType == GameObjectType::Decoration ||
+                obj->m_objectID == 2065;
+    if (deco) {
+        obj->setVisible(false);
+        return;
+    }
+    // Flat grayscale skeleton palette so gameplay objects remain readable.
+    obj->setColor({205, 210, 220});
+    obj->setOpacity(255);
+}
+
 void Controller::refreshLayout(PlayLayer* layer) {
     if (!layer) return;
     const bool on = layoutMode();
     layer->m_lowDetailMode = on;
     layer->m_extraLDM = on;
-    if (layer->m_background) layer->m_background->setVisible(!on);
-    if (layer->m_groundLayer) layer->m_groundLayer->setVisible(!on);
-    if (layer->m_groundLayer2) layer->m_groundLayer2->setVisible(!on);
-    if (layer->m_middleground) layer->m_middleground->setVisible(!on);
+    if (on) {
+        // Layout skeleton: default background/ground/middleground to black/null.
+        if (layer->m_background) {
+            layer->m_background->setColor({0, 0, 0});
+            layer->m_background->setOpacity(255);
+            layer->m_background->setVisible(false);
+        }
+        if (layer->m_groundLayer) layer->m_groundLayer->setVisible(false);
+        if (layer->m_groundLayer2) layer->m_groundLayer2->setVisible(false);
+        if (layer->m_middleground) layer->m_middleground->setVisible(false);
+        if (auto* scene = cocos2d::CCDirector::get()->getRunningScene()) {
+            scene->setColor({0, 0, 0});
+        }
+    } else {
+        if (layer->m_background) layer->m_background->setVisible(true);
+        if (layer->m_groundLayer) layer->m_groundLayer->setVisible(true);
+        if (layer->m_groundLayer2) layer->m_groundLayer2->setVisible(true);
+        if (layer->m_middleground) layer->m_middleground->setVisible(true);
+    }
+    if (layer->m_objectLayer) {
+        auto* children = layer->m_objectLayer->getChildren();
+        if (children) {
+            for (unsigned int i = 0; i < children->count(); ++i) {
+                auto* obj = typeinfo_cast<GameObject*>(children->objectAtIndex(i));
+                if (!obj) continue;
+                if (on) {
+                    applyLayoutObject(obj);
+                } else {
+                    obj->setVisible(true);
+                }
+            }
+        }
+    }
 }
 
 bool Controller::showRings() const {
