@@ -1,3 +1,3 @@
-# 3.42.0
-- Enhanced per-click auto alignment with alignment-scan findings: for auto-generated macros, probe alignment scan is enabled automatically; when moving the previous click ±1 frame opens/improves the next click's window, that best delta is stored on the result and applied per-click to the previous press/release frames during auto-normalize retry. This handles cases where one alignment makes a click possible but not the next.
-- Includes v3.41 xDBot-style Edit Macro action editor, v3.40 per-click asymmetry auto alignment, v3.39 auto frame offset, v3.38 gd-sim moving/no-touch/groups, v3.37 auto-make macro, v3.36 recording fix.
+# 3.43.0
+- Replicated NaN GD "Subpixel Aids" UI pieces from stream: Macro panel label Subpixel Aids; new NAN Settings page (page 14) with editable NAN: SEQ DEPTH, NAN: SEQ WITHIN, NAN: SEQ STEP, NAN: MAX WINDOW (uses max-window setting), NAN: INPUT BEGAN, NAN: INPUT ENDED, Defaults button; upgraded Load Macro browser with search box, count, checkbox selection, per-row trash/LOAD, Delete Selected, folder/+ buttons.
+- Includes v3.42 alignment-scan previous-click auto alignment, v3.41 Edit Macro action editor, v3.40 per-click auto alignment, v3.39 auto offset, v3.38 gd-sim moving/no-touch/groups, v3.37 auto-make macro, v3.36 recording fix.

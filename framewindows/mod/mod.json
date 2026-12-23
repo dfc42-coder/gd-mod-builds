@@ -8,7 +8,7 @@
 	},
 	"id": "window.counter",
 	"name": "Window Counter",
-	"version": "v3.42.0",
+	"version": "v3.43.0",
 	"developer": "Lasokar",
 	"description": "Real-engine frame window counter with xDBot-style UI, auto-play of newest macro, NaN GD default rows/colors, skip-useless clicks, playback preview of counted windows (no video), Jade preset, broad macro imports incl .wav/.scbf1, recorder/auto path, CBF fractional windows, edge validation/alignment, NaNDL L* HUD, custom rows/sounds/shapes, share package, intro card, timeline, sessions, NaNDL/FWC/SCBF export, manual editor.",
 	"tags": [
@@ -304,6 +304,46 @@
 			"type": "string",
 			"one-of": ["-1", "0", "1"],
 			"default": "0"
+		},
+		"nan-seq-depth": {
+			"name": "NAN: Seq Depth",
+			"description": "NaN-style alignment/sequence depth for Subpixel Aids.",
+			"type": "int",
+			"default": 3,
+			"min": 1,
+			"max": 8
+		},
+		"nan-seq-within": {
+			"name": "NAN: Seq Within",
+			"description": "NaN-style sequence frame window.",
+			"type": "int",
+			"default": 12,
+			"min": 1,
+			"max": 120
+		},
+		"nan-seq-step": {
+			"name": "NAN: Seq Step",
+			"description": "NaN-style sequence step.",
+			"type": "int",
+			"default": 1,
+			"min": 1,
+			"max": 30
+		},
+		"nan-input-began": {
+			"name": "NAN: Input Began",
+			"description": "NaN-style input begin offset.",
+			"type": "int",
+			"default": 0,
+			"min": -5,
+			"max": 5
+		},
+		"nan-input-ended": {
+			"name": "NAN: Input Ended",
+			"description": "NaN-style input end offset.",
+			"type": "int",
+			"default": 0,
+			"min": -5,
+			"max": 5
 		},
 		"auto-align-macro": {
 			"name": "Auto Align Generated Macros",

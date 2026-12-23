@@ -13,68 +13,183 @@
 #include <algorithm>
 #include <filesystem>
 #include <utility>
+#include <set>
 using namespace geode::prelude;
 using namespace cocos2d;
 
 class MacroSelectPopup : public geode::Popup {
 protected:
     std::function<void(std::filesystem::path const&)> m_onPicked;
-    bool init(std::function<void(std::filesystem::path const&)> cb = {}) {
-        m_onPicked = std::move(cb);
-        if (!Popup::init(400.f, 280.f, "GJ_square02.png")) return false;
-        this->setTitle("Select Macro");
-        auto size = m_mainLayer->getContentSize();
-        auto files = MacroPlayback::findMacroFiles();
-        auto* menu = CCMenu::create();
-        menu->setPosition({0.f, 0.f});
-        m_mainLayer->addChild(menu, 2);
+    geode::TextInput* m_search = nullptr;
+    CCLabelBMFont* m_countLabel = nullptr;
+    CCMenu* m_listMenu = nullptr;
+    CCMenu* m_bottomMenu = nullptr;
+    std::string m_filter;
+    std::vector<std::filesystem::path> m_visible;
+    std::set<std::string> m_selected;
 
-        auto* hint = CCLabelBMFont::create(
-            "Folders: window.counter/imports, pathfinder, Download", "chatFont.fnt");
-        hint->setScale(0.38f);
-        hint->setPosition({size.width / 2.f, size.height - 42.f});
-        hint->setColor({170, 180, 205});
-        m_mainLayer->addChild(hint);
+    static std::string lower(std::string x) {
+        std::transform(x.begin(), x.end(), x.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+        return x;
+    }
 
-        if (files.empty()) {
-            auto* none = CCLabelBMFont::create(
-                "No macros found. Put .gdr2/.gdr/.slc/.cml/.json/.txt in imports.", "bigFont.fnt");
-            none->setScale(0.32f);
-            none->setAlignment(kCCTextAlignmentCenter);
-            none->setPosition({size.width / 2.f, size.height / 2.f - 10.f});
-            none->setColor({220, 220, 230});
-            none->setWidth(340.f);
-            m_mainLayer->addChild(none);
-            return true;
-        }
-
-        int maxRows = 9;
-        int rows = std::min<int>(static_cast<int>(files.size()), maxRows);
-        for (int i = 0; i < rows; ++i) {
-            auto const& path = files[i];
+    void rebuildList() {
+        if (!m_listMenu) return;
+        m_listMenu->removeAllChildrenWithCleanup(true);
+        m_visible.clear();
+        std::string f = lower(m_filter);
+        for (auto const& path : MacroPlayback::findMacroFiles()) {
             std::string name = path.filename().string();
-            if (name.size() > 32) name = name.substr(0, 29) + "...";
+            if (!f.empty() && lower(name).find(f) == std::string::npos) continue;
+            m_visible.push_back(path);
+        }
+        if (m_countLabel) m_countLabel->setString(fmt::format("{} Macros", m_visible.size()).c_str());
+        auto size = m_mainLayer->getContentSize();
+        int rows = std::min<int>(static_cast<int>(m_visible.size()), 7);
+        for (int i = 0; i < rows; ++i) {
+            auto const& path = m_visible[i];
+            std::string name = path.filename().string();
+            if (name.size() > 30) name = name.substr(0, 27) + "...";
+            float y = size.height - 112.f - i * 31.f;
             auto* bg = CCScale9Sprite::create("square02b_001.png");
-            bg->setContentSize({350.f, 28.f});
-            bg->setPosition({size.width / 2.f, size.height - 68.f - i * 32.f});
+            bg->setContentSize({386.f, 27.f});
+            bg->setPosition({size.width / 2.f, y});
             bg->setColor({38, 42, 58});
-            bg->setOpacity(230);
+            bg->setOpacity(225);
             m_mainLayer->addChild(bg, 1);
             auto* lbl = CCLabelBMFont::create(name.c_str(), "bigFont.fnt");
             lbl->setAnchorPoint({0.f, 0.5f});
-            lbl->setPosition({32.f, size.height - 68.f - i * 32.f});
-            lbl->setScale(0.36f);
+            lbl->setPosition({68.f, y + 3.f});
+            lbl->setScale(0.32f);
             lbl->setColor({225, 230, 245});
             m_mainLayer->addChild(lbl, 2);
+            std::string ext = path.extension().string();
+            if (ext.size() > 1) ext = ext.substr(1);
+            auto* sub = CCLabelBMFont::create(fmt::format("{}", ext).c_str(), "chatFont.fnt");
+            sub->setAnchorPoint({0.f, 0.5f});
+            sub->setPosition({68.f, y - 8.f});
+            sub->setScale(0.30f);
+            sub->setColor({150, 170, 200});
+            m_mainLayer->addChild(sub, 2);
+
+            auto* on = CCSprite::createWithSpriteFrameName("GJ_checkOn_001.png");
+            auto* off = CCSprite::createWithSpriteFrameName("GJ_checkOff_001.png");
+            auto* chk = CCMenuItemToggler::create(off, on, this, menu_selector(MacroSelectPopup::onSelect));
+            chk->setPosition({36.f, y});
+            chk->setScale(0.55f);
+            chk->setUserObject(CCString::create(path.string()));
+            chk->toggle(m_selected.contains(path.string()));
+            m_listMenu->addChild(chk);
+
+            auto* delSpr = CCSprite::createWithSpriteFrameName("GJ_deleteIcon_001.png");
+            delSpr->setScale(0.45f);
+            auto* delBtn = CCMenuItemSpriteExtra::create(delSpr, this, menu_selector(MacroSelectPopup::onDeleteRow));
+            delBtn->setPosition({size.width - 112.f, y});
+            delBtn->setUserObject(CCString::create(path.string()));
+            m_listMenu->addChild(delBtn);
+
             auto* loadSpr = ButtonSprite::create("Load");
-            loadSpr->setScale(0.45f);
-            auto* loadBtn = CCMenuItemSpriteExtra::create(
-                loadSpr, this, menu_selector(MacroSelectPopup::onPick));
-            loadBtn->setPosition({size.width - 56.f, size.height - 68.f - i * 32.f});
+            loadSpr->setScale(0.43f);
+            auto* loadBtn = CCMenuItemSpriteExtra::create(loadSpr, this, menu_selector(MacroSelectPopup::onPick));
+            loadBtn->setPosition({size.width - 52.f, y});
             loadBtn->setUserObject(CCString::create(path.string()));
-            menu->addChild(loadBtn);
+            m_listMenu->addChild(loadBtn);
         }
+    }
+
+    void onSelect(CCObject* sender) {
+        auto* t = typeinfo_cast<CCMenuItemToggler*>(sender);
+        if (!t) return;
+        auto* obj = typeinfo_cast<CCString*>(t->getUserObject());
+        if (!obj) return;
+        std::string key = obj->getCString();
+        if (t->isToggled()) m_selected.insert(key);
+        else m_selected.erase(key);
+    }
+
+    void onSearch(std::string const& text) {
+        m_filter = text;
+        auto it = m_filter.begin();
+        while (it != m_filter.end()) {
+            if (*it == '\n' || *it == '\r') it = m_filter.erase(it);
+            else ++it;
+        }
+        rebuildList();
+    }
+
+    bool init(std::function<void(std::filesystem::path const&)> cb = {}) {
+        m_onPicked = std::move(cb);
+        if (!Popup::init(430.f, 350.f, "GJ_square02.png")) return false;
+        this->setTitle("Load Macro");
+        auto size = m_mainLayer->getContentSize();
+        m_countLabel = CCLabelBMFont::create("0 Macros", "chatFont.fnt");
+        m_countLabel->setScale(0.48f);
+        m_countLabel->setAnchorPoint({1.f, 0.5f});
+        m_countLabel->setPosition({size.width - 20.f, size.height - 33.f});
+        m_countLabel->setColor({180, 190, 215});
+        m_mainLayer->addChild(m_countLabel);
+
+        m_search = geode::TextInput::create(360.f, "SEARCH MACRO");
+        m_search->setPosition({size.width / 2.f, size.height - 74.f});
+        m_search->setScale(0.65f);
+        m_search->setCallback([this](std::string const& text) { onSearch(text); });
+        m_mainLayer->addChild(m_search);
+
+        m_listMenu = CCMenu::create();
+        m_listMenu->setPosition({0.f, 0.f});
+        m_mainLayer->addChild(m_listMenu, 3);
+
+        m_bottomMenu = CCMenu::create();
+        m_bottomMenu->setPosition({0.f, 0.f});
+        m_mainLayer->addChild(m_bottomMenu, 3);
+
+        auto* delAllSpr = ButtonSprite::create("Delete Selected");
+        delAllSpr->setScale(0.44f);
+        auto* delAllBtn = CCMenuItemSpriteExtra::create(delAllSpr, this, menu_selector(MacroSelectPopup::onDeleteSelected));
+        delAllBtn->setPosition({95.f, 29.f});
+        m_bottomMenu->addChild(delAllBtn);
+
+        auto* folderSpr = CCSprite::createWithSpriteFrameName("GJ_folderBtn_001.png");
+        if (!folderSpr) folderSpr = CCSprite::createWithSpriteFrameName("GJ_optionsBtn_001.png");
+        if (folderSpr) {
+            folderSpr->setScale(0.55f);
+            auto* folderBtn = CCMenuItemSpriteExtra::create(folderSpr, this, menu_selector(MacroSelectPopup::onShowFolder));
+            folderBtn->setPosition({size.width - 90.f, 29.f});
+            m_bottomMenu->addChild(folderBtn);
+        }
+        auto* plusSpr = CCSprite::createWithSpriteFrameName("GJ_plusBtn_001.png");
+        if (plusSpr) {
+            plusSpr->setScale(0.55f);
+            auto* plusBtn = CCMenuItemSpriteExtra::create(plusSpr, this, menu_selector(MacroSelectPopup::onShowFolder));
+            plusBtn->setPosition({size.width - 45.f, 29.f});
+            m_bottomMenu->addChild(plusBtn);
+        }
+        rebuildList();
         return true;
+    }
+    void onDeleteRow(CCObject* sender) {
+        auto* item = typeinfo_cast<CCMenuItem*>(sender);
+        if (!item) return;
+        auto* obj = typeinfo_cast<CCString*>(item->getUserObject());
+        if (!obj) return;
+        std::error_code ec;
+        std::filesystem::remove(std::filesystem::path(obj->getCString()), ec);
+        m_selected.erase(obj->getCString());
+        rebuildList();
+    }
+    void onDeleteSelected(CCObject*) {
+        if (m_selected.empty()) {
+            Notification::create("Select macros with checkboxes first", NotificationIcon::Info, 1.8f)->show();
+            return;
+        }
+        std::error_code ec;
+        for (auto const& k : m_selected) std::filesystem::remove(std::filesystem::path(k), ec);
+        m_selected.clear();
+        rebuildList();
+    }
+    void onShowFolder(CCObject*) {
+        Notification::create(("Macros folder: " + (std::filesystem::path(Mod::get()->getSaveDir().string()) / "imports").string()).c_str(),
+                             NotificationIcon::Info, 2.5f)->show();
     }
     void onPick(CCObject* sender) {
         auto* item = typeinfo_cast<CCMenuItem*>(sender);
@@ -91,7 +206,6 @@ protected:
         std::string err;
         if (MacroPlayback::loadFile(obj->getCString(), &err)) {
             this->onClose(nullptr);
-            if (auto* parent = this->getParent()) (void)parent;
         } else {
             Notification::create("Macro load failed: " + err, NotificationIcon::Error, 2.5f)->show();
         }
@@ -330,6 +444,7 @@ protected:
     std::vector<MacroInput> m_actionDraft;
     int m_actionSel = 0;
     int m_actionPage = 1;
+    int m_nanRow = 0;
     CCLabelBMFont* m_macroActionsLabel = nullptr;
     CCMenuItemToggler* m_recordToggle = nullptr;
     CCMenuItemToggler* m_playToggle = nullptr;
@@ -1410,6 +1525,68 @@ protected:
         pageButton("Apply", {130.f, -124.f}, menu_selector(FrameWindowsPopup::onActionApply), 0.32f);
     }
 
+    int nanGet(char const* key, int fallback) {
+        try {
+            if (std::string(key) == "maximum-window-frames") return std::stoi(Mod::get()->getSettingValue<std::string>(key));
+            return static_cast<int>(Mod::get()->getSettingValue<int64_t>(key));
+        } catch (...) { return fallback; }
+    }
+    void nanSet(char const* key, int value) {
+        if (std::string(key) == "maximum-window-frames") Mod::get()->setSettingValue<std::string>(key, std::to_string(value));
+        else Mod::get()->setSettingValue<int64_t>(key, value);
+    }
+    void nanAdjust(char const* key, int delta, int lo, int hi) {
+        int v = std::clamp(nanGet(key, lo) + delta, lo, hi);
+        nanSet(key, v);
+        updatePage();
+    }
+    void onNanDepthMinus(CCObject*) { nanAdjust("nan-seq-depth", -1, 1, 8); }
+    void onNanDepthPlus(CCObject*) { nanAdjust("nan-seq-depth", 1, 1, 8); }
+    void onNanWithinMinus(CCObject*) { nanAdjust("nan-seq-within", -1, 1, 120); }
+    void onNanWithinPlus(CCObject*) { nanAdjust("nan-seq-within", 1, 1, 120); }
+    void onNanStepMinus(CCObject*) { nanAdjust("nan-seq-step", -1, 1, 30); }
+    void onNanStepPlus(CCObject*) { nanAdjust("nan-seq-step", 1, 1, 30); }
+    void onNanMaxMinus(CCObject*) { nanAdjust("maximum-window-frames", -1, 12, 240); }
+    void onNanMaxPlus(CCObject*) { nanAdjust("maximum-window-frames", 1, 12, 240); }
+    void onNanBeganMinus(CCObject*) { nanAdjust("nan-input-began", -1, -5, 5); }
+    void onNanBeganPlus(CCObject*) { nanAdjust("nan-input-began", 1, -5, 5); }
+    void onNanEndedMinus(CCObject*) { nanAdjust("nan-input-ended", -1, -5, 5); }
+    void onNanEndedPlus(CCObject*) { nanAdjust("nan-input-ended", 1, -5, 5); }
+
+    void buildNanSettingsPage() {
+        pageLabelRow("Subpixel Aids - NAN Settings", {19.f, 79.f}, 0.30f);
+        struct RowDef { const char* label; const char* key; int lo; int hi; SEL_MenuHandler minus; SEL_MenuHandler plus; };
+        RowDef rows[6] = {
+            {"NAN: SEQ DEPTH", "nan-seq-depth", 1, 8, menu_selector(FrameWindowsPopup::onNanDepthMinus), menu_selector(FrameWindowsPopup::onNanDepthPlus)},
+            {"NAN: SEQ WITHIN", "nan-seq-within", 1, 120, menu_selector(FrameWindowsPopup::onNanWithinMinus), menu_selector(FrameWindowsPopup::onNanWithinPlus)},
+            {"NAN: SEQ STEP", "nan-seq-step", 1, 30, menu_selector(FrameWindowsPopup::onNanStepMinus), menu_selector(FrameWindowsPopup::onNanStepPlus)},
+            {"NAN: MAX WINDOW", "maximum-window-frames", 12, 240, menu_selector(FrameWindowsPopup::onNanMaxMinus), menu_selector(FrameWindowsPopup::onNanMaxPlus)},
+            {"NAN: INPUT BEGAN", "nan-input-began", -5, 5, menu_selector(FrameWindowsPopup::onNanBeganMinus), menu_selector(FrameWindowsPopup::onNanBeganPlus)},
+            {"NAN: INPUT ENDED", "nan-input-ended", -5, 5, menu_selector(FrameWindowsPopup::onNanEndedMinus), menu_selector(FrameWindowsPopup::onNanEndedPlus)},
+        };
+        float y = 54.f;
+        for (int i = 0; i < 6; ++i) {
+            pageLabelRow(rows[i].label, {19.f, y}, 0.30f);
+            auto val = fmt::format("{}", nanGet(rows[i].key, rows[i].lo));
+            auto* vl = label(m_root, val.c_str(), "bigFont.fnt", 0.38f, {185.f, y}, {0.5f, 0.5f}, 255);
+            if (vl) m_pageNodes.push_back(vl);
+            pageButton("-", {145.f, y}, rows[i].minus, 0.28f);
+            pageButton("+", {225.f, y}, rows[i].plus, 0.28f);
+            y -= 25.f;
+        }
+        pageButton("Defaults", {60.f, -106.f}, menu_selector(FrameWindowsPopup::onNanDefaults), 0.30f);
+        pageButton("Playback Judge", {160.f, -106.f}, menu_selector(FrameWindowsPopup::onOpenResultsPanel), 0.30f);
+    }
+    void onNanDefaults(CCObject*) {
+        nanSet("nan-seq-depth", 3);
+        nanSet("nan-seq-within", 12);
+        nanSet("nan-seq-step", 1);
+        nanSet("maximum-window-frames", 12);
+        nanSet("nan-input-began", 0);
+        nanSet("nan-input-ended", 0);
+        updatePage();
+    }
+
     void buildPage() {
         // rebuild rows for current page inside right panel
         for (auto* n : m_pageNodes) if (n) n->removeFromParentAndCleanup(true);
@@ -1425,6 +1602,7 @@ protected:
         if (p == 10) { buildShowcasePage(); return; }
         if (p == 11) { buildCounterLookPage(); return; }
         if (p == 12) { buildMacroActionsPage(); return; }
+        if (p == 13) { buildNanSettingsPage(); return; }
         if (p == 3) {
             pageLabelRow("Max Window:", {19.f, 76.5f}, 0.32f);
             auto* spr = ButtonSprite::create(
@@ -1518,6 +1696,7 @@ protected:
 
         // ================= LEFT TOP: Macro (xDBot exact layout) =================
         label(m_root, "Macro", "goldFont.fnt", 0.575f, {-116.5f, 112.f});
+        label(m_root, "Subpixel Aids", "chatFont.fnt", 0.32f, {-225.f, 145.f}, {0.f, 0.5f}, 190);
         m_macroActionsLabel = label(m_root, "Actions: 0", "chatFont.fnt", 0.45f, {-201.f, 110.f}, {0.f, 0.5f}, 83);
 
         auto* on = CCSprite::createWithSpriteFrameName("GJ_checkOn_001.png");
