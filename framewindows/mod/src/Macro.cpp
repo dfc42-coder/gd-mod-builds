@@ -30,6 +30,7 @@ struct MyReplay : gdr::Replay<MyReplay, gdr::Input<>> {
 struct PlaybackState {
     bool loaded = false;
     bool playing = false;
+    bool attemptActive = false;
     std::string name;
     std::string format;
     std::filesystem::path path;
@@ -912,8 +913,10 @@ std::filesystem::path macroPath() { return g_state.path; }
 std::vector<MacroInput> inputsSnapshot() { return g_state.inputs; }
 std::size_t macroCount() { return g_state.inputs.size(); }
 bool playing() { return g_state.playing; }
+bool activeAttempt() { return g_state.loaded && (g_state.playing || g_state.attemptActive); }
 
 void stop() {
+    g_state.attemptActive = false;
     if (!g_state.playing) return;
     g_state.playing = false;
     g_state.index = 0;
@@ -938,6 +941,7 @@ void start() {
     g_state.index = 0;
     g_state.lastFrame = -1;
     g_state.playing = true;
+    g_state.attemptActive = true;
     frame_windows::Controller::get().prepareMacroPlayback(pl);
 
     auto* scene = CCDirector::get()->getRunningScene();
@@ -957,6 +961,7 @@ void tick(GJBaseGameLayer* base) {
     auto& controller = frame_windows::Controller::get();
     if (!pl || pl != PlayLayer::get()) {
         g_state.playing = false;
+        g_state.attemptActive = false;
         g_state.index = 0;
         g_state.lastFrame = -1;
         return;
@@ -964,6 +969,7 @@ void tick(GJBaseGameLayer* base) {
     if (pl->m_levelEndAnimationStarted || (pl->m_player1 && pl->m_player1->m_isDead)) {
         const bool died = pl->m_player1 && pl->m_player1->m_isDead;
         g_state.playing = false;
+        g_state.attemptActive = false;
         g_state.index = 0;
         g_state.lastFrame = -1;
         if (pl->m_player1) pl->m_player1->releaseAllButtons();
@@ -995,6 +1001,7 @@ void tick(GJBaseGameLayer* base) {
     }
     if (g_state.index >= g_state.inputs.size()) {
         g_state.playing = false;
+        g_state.attemptActive = true;
         Notification::create("Macro inputs finished; counting live windows", NotificationIcon::Success, 2.0f)->show();
     }
 }

@@ -21,6 +21,7 @@ namespace MacroPlayback {
     std::filesystem::path macroPath();
     std::size_t macroCount();
     bool playing();
+    bool activeAttempt();
     void start();
     void stop();
     void tick(GJBaseGameLayer* layer);

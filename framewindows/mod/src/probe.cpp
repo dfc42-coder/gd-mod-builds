@@ -1049,7 +1049,7 @@ bool Controller::scanClick(PlayLayer* layer, ClickJob& job) {
         return false;
     }
     struct NextGuard { Controller* self; ~NextGuard() { self->m_scanNextInputFrame = -1; } } nextGuard{this};
-    if (MacroPlayback::playing()) {
+    if (MacroPlayback::activeAttempt()) {
         std::int64_t nextFrame = -1;
         auto macroInputs = MacroPlayback::inputsSnapshot();
         int frameOffset = 0;
@@ -1262,12 +1262,14 @@ bool Controller::scanClick(PlayLayer* layer, ClickJob& job) {
     }
     bool countReleases = true;
     try { countReleases = Mod::get()->getSettingValue<bool>("count-releases"); } catch (...) {}
+    if (pressOver && measurePress && !skipped && pressWindow > 0.0) pulseHUD(pressWindow);
+    if (releaseOver && measureRelease && !skipped && !ignoreRelease && releaseWindow > 0.0) pulseHUD(releaseWindow);
     addRing(layer, job, displayPress, releaseWindow, showPress, showRelease && countReleases);
     m_checks += pressChecks + releaseChecks;
     WindowResult wr;
     wr.frame = pressFrameOf(job);
-    wr.pressWindow = showPress ? pressWindow : 0.0;
-    wr.releaseWindow = showRelease ? releaseWindow : 0.0;
+    wr.pressWindow = showPress ? pressWindow : ((pressOver && measurePress && !skipped) ? pressWindow : 0.0);
+    wr.releaseWindow = showRelease ? releaseWindow : ((releaseOver && measureRelease && !skipped && !ignoreRelease) ? releaseWindow : 0.0);
     wr.player2 = !job.player1;
     wr.hold = job.keepHold;
     wr.posX = job.activationPos.x;
