@@ -192,10 +192,21 @@ void Controller::probeDone() {
     if (m_probing) m_probeDone = true;
 }
 
+std::string Controller::macroPlaybackBlockReason(PlayLayer* layer) const {
+    if (!layer) return "no layer";
+    if (layer != m_level) return "layer mismatch";
+    if (layer->m_player1 && layer->m_player1->m_isDead) return "player dead";
+    if (layer->m_levelEndAnimationStarted) return "level ended";
+    if (m_probing) return "probing";
+    if (m_batching) return "batching";
+    if (m_replayingInput) return "replaying input";
+    if (m_resetting) return "resetting";
+    if (m_phase != Phase::Recording) return fmt::format("phase={}", static_cast<int>(m_phase));
+    return "";
+}
+
 bool Controller::allowMacroPlayback(PlayLayer* layer) const {
-    return layer && layer == m_level && m_phase == Phase::Recording &&
-           !m_probing && !m_batching && !m_scanning && !m_replayingInput &&
-           !m_attemptDone && !m_levelDone && m_started;
+    return macroPlaybackBlockReason(layer).empty();
 }
 
 void Controller::prepareMacroPlayback(PlayLayer* layer) {
@@ -445,6 +456,7 @@ void Controller::applyJump(ClickJob& job) {
 
 bool Controller::preButton(GJBaseGameLayer* base, bool, int, bool) {
     if (!activeLayer(base)) return true;
+    if (m_macroPlayingInput) return true;
     if (m_replayingInput) return true;
 
     if (m_phase == Phase::Restarting || m_phase == Phase::Earlier || m_phase == Phase::Later) {

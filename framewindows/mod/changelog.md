@@ -1,3 +1,3 @@
-# 3.34.0
-- Playback verification: tick keeps running through attemptActive after inputs finish so level completion reports "Playback verified: level complete x/y inputs", and deaths after inputs finish are still detected; level reset resets late-input counter.
-- Includes v3.33 practice mode checkpoint recording + playback verification, v3.32 start ordering, v3.31 overflow HUD/activeAttempt horizon, v3.30 auto-play detection ordering/retry, v3.29 Pathfinder latest fix, v3.26 recording-across-death, v3.25 reviewer fixes.
+# 3.35.0
+- Macro playback robustness: allowMacroPlayback no longer blocked by started/attemptDone/levelDone/scanning; only blocks for layer mismatch, death/end, probing/batching/replaying/resetting, or non-Recording phase. preButton always allows macro playback inputs (m_macroPlayingInput). Added playback diagnostics notifications: "Playback blocked: <reason>", "Playback active at frame X", and first "Playback input N: down/up btn P1/P2 at frame".
+- Includes v3.34 playback verification after inputs, v3.33 practice checkpoint recording, v3.32 start ordering, etc.

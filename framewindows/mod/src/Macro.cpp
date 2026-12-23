@@ -33,6 +33,9 @@ struct PlaybackState {
     bool attemptActive = false;
     int lateInputs = 0;
     int totalInputs = 0;
+    bool tickLogged = false;
+    bool blockedLogged = false;
+    bool inputLogged = false;
     std::string name;
     std::string format;
     std::filesystem::path path;
@@ -945,6 +948,9 @@ void start() {
     g_state.lastFrame = -1;
     g_state.lateInputs = 0;
     g_state.totalInputs = static_cast<int>(g_state.inputs.size());
+    g_state.tickLogged = false;
+    g_state.blockedLogged = false;
+    g_state.inputLogged = false;
     g_state.playing = false;
     g_state.attemptActive = false;
     // Prepare controller state before marking playing, so clearing a stale
@@ -1000,8 +1006,20 @@ void tick(GJBaseGameLayer* base) {
         return;
     }
     if (!g_state.playing) return;
-    if (!controller.allowMacroPlayback(pl)) return;
+    if (!controller.allowMacroPlayback(pl)) {
+        if (!g_state.blockedLogged) {
+            g_state.blockedLogged = true;
+            Notification::create("Playback blocked: " + controller.macroPlaybackBlockReason(pl),
+                                 NotificationIcon::Warning, 2.5f)->show();
+        }
+        return;
+    }
     int cur = physicsFrame(pl);
+    if (!g_state.tickLogged) {
+        g_state.tickLogged = true;
+        Notification::create(fmt::format("Playback active at frame {} ({} inputs)", cur, g_state.inputs.size()),
+                             NotificationIcon::Info, 1.2f)->show();
+    }
     if (cur < g_state.lastFrame) {
         g_state.index = 0;
         g_state.lateInputs = 0;
@@ -1022,6 +1040,13 @@ void tick(GJBaseGameLayer* base) {
         controller.setMacroPlayingInput(true);
         pl->handleButton(in.down, in.button, !in.player2);
         controller.setMacroPlayingInput(false);
+        if (!g_state.inputLogged) {
+            g_state.inputLogged = true;
+            Notification::create(fmt::format("Playback input {}: {} btn {} {} at frame {}",
+                                 g_state.index, in.down ? "down" : "up", in.button,
+                                 in.player2 ? "P2" : "P1", cur),
+                                 NotificationIcon::Info, 1.5f)->show();
+        }
     }
     if (g_state.index >= g_state.inputs.size()) {
         g_state.playing = false;

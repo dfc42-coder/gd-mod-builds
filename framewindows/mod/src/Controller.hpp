@@ -48,6 +48,7 @@ public:
     bool isProbe(PlayerObject* player) const;
     bool probing() const;
     bool allowMacroPlayback(PlayLayer* layer) const;
+    std::string macroPlaybackBlockReason(PlayLayer* layer) const;
     void prepareMacroPlayback(PlayLayer* layer);
     void setReplayingInput(bool value) { m_replayingInput = value; }
     void setMacroPlayingInput(bool value) { m_macroPlayingInput = value; }
