@@ -43,7 +43,7 @@ struct PlaybackState {
     int autoFixDelay = 0;
     bool autoFixPending = false;
     int currentOffset = 0;
-    RunVerdict verdict = RunVerdict::None;
+    MacroPlayback::RunVerdict verdict = MacroPlayback::RunVerdict::None;
     int verdictFrameValue = -1;
     std::string name;
     std::string format;
