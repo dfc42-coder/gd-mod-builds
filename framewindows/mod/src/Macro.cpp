@@ -1176,6 +1176,35 @@ void tick(GJBaseGameLayer* base) {
     }
 }
 
+bool saveGdr2(std::vector<MacroInput> const& inputs, std::filesystem::path const& path, std::string* error) {
+    try {
+        MyReplay rep;
+        rep.framerate = 240.f;
+        if (auto* pl = PlayLayer::get(); pl && pl->m_level) {
+            rep.levelInfo.name = pl->m_level->m_levelName;
+            rep.levelInfo.id = static_cast<std::uint32_t>(std::max(0, pl->m_level->m_levelID));
+        }
+        rep.inputs.reserve(inputs.size());
+        for (auto const& in : inputs) {
+            rep.inputs.emplace_back(
+                static_cast<std::uint64_t>(std::max(0, in.frame)),
+                static_cast<std::uint8_t>(std::clamp(in.button <= 0 ? 1 : in.button, 1, 3)),
+                in.player2,
+                in.down
+            );
+        }
+        auto res = rep.exportData(path);
+        if (res.isErr()) {
+            if (error) *error = res.unwrapErr();
+            return false;
+        }
+        return true;
+    } catch (std::exception const& e) {
+        if (error) *error = e.what();
+        return false;
+    }
+}
+
 bool applyInputs(std::vector<MacroInput> const& newInputs, std::string* error) {
     if (newInputs.empty()) {
         if (error) *error = "Macro is empty";

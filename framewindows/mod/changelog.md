@@ -1,3 +1,2 @@
-# 3.53.0
-- Auto-play level matching tightened: imports JSON now requires matching level name or levelId (metadata-less generic macro.json no longer auto-runs on different levels); metadata-less Pathfinder latest.gdr2 only accepted if fresh (<=10 min); removed last-resort metadata-less JSON fallback.
-- HUD/Precision HUD reattached to running scene at high z-order during pause so frame window counter stays visible above PauseLayer, restored to PlayLayer on resume.
+# 3.54.0
+- Macro recording/auto-path now also export native .gdr2 (with level name/id) alongside JSON; default recorder save loads the .gdr2 so level matching and other tools use standard replay format; AutoPath writes auto_macro.gdr2 too. Keeps JSON for edit metadata. Includes v3.53 strict level matching + pause HUD fix, v3.52 Edit Macro port, etc.

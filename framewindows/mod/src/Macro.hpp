@@ -33,6 +33,7 @@ namespace MacroPlayback {
     RunVerdict runVerdict();
     int verdictFrame();
     bool applyInputs(std::vector<MacroInput> const& inputs, std::string* error = nullptr);
+    bool saveGdr2(std::vector<MacroInput> const& inputs, std::filesystem::path const& path, std::string* error = nullptr);
     bool mergeFileInto(std::vector<MacroInput>& base, std::filesystem::path const& path, std::string* error = nullptr);
     std::vector<std::filesystem::path> findMacroFiles();
     std::vector<MacroInput> inputsSnapshot();

@@ -171,6 +171,14 @@ bool saveDefault(std::string* error) {
     }
     auto path = defaultPath();
     bool ok = save(path, error);
+    std::filesystem::path gdrPath = path;
+    gdrPath.replace_extension(".gdr2");
+    if (ok) {
+        std::string gerr;
+        if (MacroPlayback::saveGdr2(g_inputs, gdrPath, &gerr)) {
+            path = gdrPath;
+        }
+    }
     if (ok) {
         std::string err;
         if (MacroPlayback::loadFile(path, &err)) {

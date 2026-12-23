@@ -143,6 +143,15 @@ void runAuto(std::string levelString, std::string levelName, int levelId, bool a
         if (!f) return;
         f << root.dump(2);
         f.close();
+        auto gdrPath = path;
+        gdrPath.replace_extension(".gdr2");
+        std::vector<MacroInput> gdrInputs;
+        for (auto const& ev : events) {
+            MacroInput mi; mi.frame = ev.first; mi.down = ev.second; mi.button = 1; mi.player2 = false;
+            gdrInputs.push_back(mi);
+        }
+        std::string gerr;
+        if (MacroPlayback::saveGdr2(gdrInputs, gdrPath, &gerr)) path = gdrPath;
         std::string err;
         MacroPlayback::resetAutoAlignment();
         if (MacroPlayback::loadFile(path, &err)) {
