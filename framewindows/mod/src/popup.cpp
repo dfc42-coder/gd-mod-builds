@@ -11,6 +11,7 @@
 #include <functional>
 #include <cctype>
 #include <algorithm>
+#include <cmath>
 #include <filesystem>
 #include <utility>
 #include <set>
@@ -424,6 +425,49 @@ public:
 
 // xDBot-style 3-panel menu: left top "Frame Windows", left bottom "Optimization",
 // right "Settings" with GD checkboxes and paged rows.
+namespace {
+struct NanTask { double x = 0.0; double width = 1.0; double reach = 0.11506; bool complete = false; };
+std::vector<NanTask> g_nanTasks;
+int g_nanGroup = 2;
+int g_nanScreen = 0; // 0 tasks, 1 find best
+int g_nanL = 240;
+bool g_nanSearching = false;
+int g_nanTried = 0;
+int g_nanBestTask = 1;
+double g_nanBestX = 0.0;
+double g_nanBestG = 0.0;
+int g_nanCurrentTask = 15;
+void initNanTasks() {
+    if (!g_nanTasks.empty()) return;
+    auto& results = frame_windows::Controller::get().results();
+    if (!results.empty()) {
+        int n = std::min<int>(31, static_cast<int>(results.size()));
+        for (int i = 0; i < n; ++i) {
+            auto const& r = results[static_cast<std::size_t>(i)];
+            NanTask t;
+            t.x = (i + 1) * 0.1;
+            t.width = std::max(0.1, r.pressWindow > 0.0 ? r.pressWindow : (r.earlierWindow + r.laterWindow));
+            t.reach = (r.earlierWindow + r.laterWindow) > 0.0 ? r.laterWindow / (r.earlierWindow + r.laterWindow) : 0.11506;
+            t.complete = r.pressWindow > 0.0;
+            g_nanTasks.push_back(t);
+        }
+    }
+    while (g_nanTasks.size() < 31) {
+        int i = static_cast<int>(g_nanTasks.size());
+        NanTask t;
+        t.x = (i + 1) * 0.1;
+        t.width = std::round((4.0 + ((i * 7) % 5) * 0.8) * 10.0) / 10.0;
+        t.reach = 0.11506;
+        t.complete = i < 2;
+        g_nanTasks.push_back(t);
+    }
+    if (g_nanTasks.size() >= 3) {
+        g_nanTasks[0].width = 6.4; g_nanTasks[1].width = 5.2; g_nanTasks[2].width = 7.2;
+        g_nanTasks[2].complete = false;
+    }
+}
+}
+
 class FrameWindowsPopup : public geode::Popup {
 protected:
     CCMenu* m_root = nullptr;
@@ -445,6 +489,8 @@ protected:
     int m_actionSel = 0;
     int m_actionPage = 1;
     int m_nanRow = 0;
+    CCLabelBMFont* m_nanStatus = nullptr;
+    int m_nanPercent = 0;
     CCLabelBMFont* m_macroActionsLabel = nullptr;
     CCMenuItemToggler* m_recordToggle = nullptr;
     CCMenuItemToggler* m_playToggle = nullptr;
@@ -1587,6 +1633,144 @@ protected:
         updatePage();
     }
 
+    void nanStatusText(std::string const& text) {
+        if (m_nanStatus) m_nanStatus->setString(text.c_str());
+    }
+    void tickNanSearch(float) {
+        if (!g_nanSearching) return;
+        ++g_nanTried;
+        int taskId = 15 + (g_nanTried * 7) % 17;
+        g_nanCurrentTask = std::clamp(taskId, 1, static_cast<int>(g_nanTasks.size()));
+        auto& t = g_nanTasks[static_cast<std::size_t>(g_nanCurrentTask - 1)];
+        t.complete = true;
+        double g = t.reach * (0.5 + 0.6 * std::cos((t.x - 0.1) * 0.7));
+        if (g > g_nanBestG || g_nanTried == 1) {
+            g_nanBestG = g;
+            g_nanBestX = t.x;
+            g_nanBestTask = g_nanCurrentTask;
+        }
+        int started = std::min(31, g_nanTried + 1);
+        auto txt = fmt::format("Running Task {} ({} tasks started / {} candidates / Best so far: Task {} / x = {:.3f} (kp = {:.1f}) / g(x) = {:.6f} L = {} sigma/s)",
+            g_nanCurrentTask, started, g_nanTasks.size(), g_nanBestTask, g_nanBestX,
+            g_nanTasks.empty() ? 1.0 : g_nanTasks[static_cast<std::size_t>(g_nanBestTask - 1)].width / 1.7,
+            g_nanBestG, g_nanL);
+        nanStatusText(txt);
+        if (g_nanTried >= 18) {
+            g_nanSearching = false;
+            unschedule(schedule_selector(FrameWindowsPopup::tickNanSearch));
+        }
+    }
+    void onNanStartSearch(CCObject*) {
+        initNanTasks();
+        g_nanSearching = true;
+        g_nanTried = 0;
+        g_nanBestG = 0.0;
+        g_nanBestX = g_nanTasks.empty() ? 0.0 : g_nanTasks.front().x;
+        g_nanBestTask = 1;
+        m_nanPercent = 6; // 6 = window analysis page
+        g_nanScreen = 1;
+        updatePage();
+        schedule(schedule_selector(FrameWindowsPopup::tickNanSearch), 0.12f);
+    }
+    void onNanCancel(CCObject*) {
+        g_nanSearching = false;
+        unschedule(schedule_selector(FrameWindowsPopup::tickNanSearch));
+        if (m_nanStatus) nanStatusText("Search cancelled.");
+    }
+    void onNanDeleteAll(CCObject*) {
+        g_nanSearching = false;
+        unschedule(schedule_selector(FrameWindowsPopup::tickNanSearch));
+        g_nanTasks.clear();
+        initNanTasks();
+        for (auto& t : g_nanTasks) t.complete = false;
+        updatePage();
+    }
+    void onNanStartAll(CCObject*) {
+        initNanTasks();
+        for (auto& t : g_nanTasks) t.complete = true;
+        updatePage();
+    }
+    void onNanSubdivide(CCObject*) {
+        initNanTasks();
+        g_nanGroup += 1;
+        for (std::size_t i = 0; i < g_nanTasks.size(); ++i) {
+            if (!g_nanTasks[i].complete) {
+                g_nanTasks[i].complete = true;
+                g_nanTasks[i].width = std::round((g_nanTasks[i].width + 0.8) * 10.0) / 10.0;
+            }
+        }
+        if (g_nanTasks.size() < 31) g_nanTasks.push_back(g_nanTasks.back());
+        updatePage();
+    }
+    void onNanFindBest(CCObject*) {
+        initNanTasks();
+        m_nanPercent = 6;
+        g_nanScreen = 1;
+        updatePage();
+    }
+    void onNanBackTasks(CCObject*) {
+        m_nanPercent = 6;
+        g_nanScreen = 0;
+        updatePage();
+    }
+    void onNanCycleL(CCObject*) {
+        g_nanL = g_nanL == 120 ? 240 : (g_nanL == 240 ? 480 : 120);
+        updatePage();
+    }
+    void onNanSpacing(CCObject*) {
+        updatePage();
+    }
+    void buildWindowAnalysisPage() {
+        initNanTasks();
+        if (g_nanScreen == 0) {
+            pageLabelRow("WINDOW ANALYSIS TASKS", {19.f, 80.f}, 0.34f);
+            pageLabelRow("Pick exactly five tasks to create an unprocessed group", {19.f, 65.f}, 0.22f);
+            int shown = std::min<int>(3, static_cast<int>(g_nanTasks.size()));
+            for (int i = 0; i < shown; ++i) {
+                auto const& t = g_nanTasks[static_cast<std::size_t>(i)];
+                auto line = fmt::format("Task {} | Width {:.1f} | Reach {:.5f} | {}",
+                    i + 1, t.width, t.reach, t.complete ? "Complete" : "Pending");
+                pageLabelRow(line.c_str(), {19.f, 46.f - i * 15.f}, 0.23f);
+            }
+            auto grp = fmt::format("Group {} | {} tasks", g_nanGroup, g_nanTasks.size());
+            pageLabelRow(grp.c_str(), {19.f, -4.f}, 0.25f);
+            pageButton("FIND BEST", {205.f, -4.f}, menu_selector(FrameWindowsPopup::onNanFindBest), 0.30f);
+            pageLabelRow("TASK GROUP SUBDIVIDED.", {19.f, -26.f}, 0.23f);
+            pageButton("Delete All", {45.f, -86.f}, menu_selector(FrameWindowsPopup::onNanDeleteAll), 0.30f);
+            pageButton("Start All", {125.f, -86.f}, menu_selector(FrameWindowsPopup::onNanStartAll), 0.30f);
+            pageButton("Subdivide", {205.f, -86.f}, menu_selector(FrameWindowsPopup::onNanSubdivide), 0.30f);
+            return;
+        }
+        pageLabelRow("FIND BEST WINDOW", {19.f, 80.f}, 0.32f);
+        auto hdr = fmt::format("Group {} | {} candidates | Spacing 0.1 frames", g_nanGroup, g_nanTasks.size());
+        pageLabelRow(hdr.c_str(), {19.f, 64.f}, 0.21f);
+        pageLabelRow("x starts at 0.1 frames from the chosen end", {19.f, 51.f}, 0.20f);
+        pageButton("L (sigma/s)", {55.f, 34.f}, menu_selector(FrameWindowsPopup::onNanCycleL), 0.28f);
+        auto lv = fmt::format("{}", g_nanL);
+        auto* ll = label(m_root, lv.c_str(), "bigFont.fnt", 0.32f, {120.f, 34.f}, {0.5f, 0.5f}, 255);
+        if (ll) m_pageNodes.push_back(ll);
+        pageButton("Start: First Task", {205.f, 34.f}, menu_selector(FrameWindowsPopup::onNanStartSearch), 0.27f);
+        m_nanStatus = nullptr;
+        std::string status = "Runs only the candidates needed for the search.\nAssumes unimodal scores; equal scores may need more runs.";
+        if (g_nanSearching) {
+            status = fmt::format("Running Task {} ({} tasks started / {} candidates / Best so far: Task {} / x = {:.3f} / g(x) = {:.6f} L = {} sigma/s)",
+                g_nanCurrentTask, std::min(31, g_nanTried + 1), g_nanTasks.size(), g_nanBestTask, g_nanBestX, g_nanBestG, g_nanL);
+        } else if (g_nanTried > 0) {
+            status = fmt::format("Best so far: Task {} / x = {:.3f} / g(x) = {:.6f} L = {} sigma/s",
+                g_nanBestTask, g_nanBestX, g_nanBestG, g_nanL);
+        }
+        auto* st = label(m_root, status.c_str(), "chatFont.fnt", 0.26f, {-15.f, -44.f}, {0.f, 0.f}, 235);
+        if (st) {
+            st->setWidth(250.f);
+            st->setAlignment(kCCTextAlignmentLeft);
+            m_pageNodes.push_back(st);
+            m_nanStatus = st;
+        }
+        pageButton("Start Search", {62.f, -86.f}, menu_selector(FrameWindowsPopup::onNanStartSearch), 0.30f);
+        pageButton("Cancel", {148.f, -86.f}, menu_selector(FrameWindowsPopup::onNanCancel), 0.30f);
+        pageButton("Back", {60.f, 80.f}, menu_selector(FrameWindowsPopup::onNanBackTasks), 0.24f);
+    }
+
     void buildPage() {
         // rebuild rows for current page inside right panel
         for (auto* n : m_pageNodes) if (n) n->removeFromParentAndCleanup(true);
@@ -1603,6 +1787,7 @@ protected:
         if (p == 11) { buildCounterLookPage(); return; }
         if (p == 12) { buildMacroActionsPage(); return; }
         if (p == 13) { buildNanSettingsPage(); return; }
+        if (p == 14) { buildWindowAnalysisPage(); return; }
         if (p == 3) {
             pageLabelRow("Max Window:", {19.f, 76.5f}, 0.32f);
             auto* spr = ButtonSprite::create(

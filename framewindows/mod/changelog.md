@@ -1,3 +1,3 @@
-# 3.43.0
-- Replicated NaN GD "Subpixel Aids" UI pieces from stream: Macro panel label Subpixel Aids; new NAN Settings page (page 14) with editable NAN: SEQ DEPTH, NAN: SEQ WITHIN, NAN: SEQ STEP, NAN: MAX WINDOW (uses max-window setting), NAN: INPUT BEGAN, NAN: INPUT ENDED, Defaults button; upgraded Load Macro browser with search box, count, checkbox selection, per-row trash/LOAD, Delete Selected, folder/+ buttons.
-- Includes v3.42 alignment-scan previous-click auto alignment, v3.41 Edit Macro action editor, v3.40 per-click auto alignment, v3.39 auto offset, v3.38 gd-sim moving/no-touch/groups, v3.37 auto-make macro, v3.36 recording fix.
+# 3.44.0
+- Added Window Analysis / Find Best Window UI (stream 65GqGWmbgc8 ~60:42): Window Analysis Tasks screen (Task rows Width/Reach/Complete/Pending, Group tasks, Find Best, Delete All, Start All, Subdivide), Find Best Window screen (Group candidates, spacing 0.1 frames, L sigma/s selector, Start: First Task, Start Search, Cancel, status lines Running Task/Best so far x/kp/g(x)/L). Tasks seeded from current results or 31 candidates; scheduled progress updates.
+- Includes v3.43 Subpixel Aids NAN settings + Load Macro browser, v3.42 alignment-scan auto align, v3.41 Edit Macro editor, v3.40 per-click auto align, etc.
