@@ -910,6 +910,7 @@ void Controller::afterTick(PlayLayer* layer) {
 
     if (m_platformer) return;
 
+    if (!m_previewMode && !m_batching) MacroPlayback::maybeAutoNormalize(m_results);
     moveRings(layer);
     updatePrecisionHUD(layer);
     updateTimeline(layer);

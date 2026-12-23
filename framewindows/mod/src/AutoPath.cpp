@@ -139,6 +139,7 @@ void runAuto(std::string levelString, std::string levelName, int levelId, bool a
         f << root.dump(2);
         f.close();
         std::string err;
+        MacroPlayback::resetAutoAlignment();
         if (MacroPlayback::loadFile(path, &err)) {
             Notification::create(fmt::format("Auto macro ready: {} inputs", events.size()), NotificationIcon::Success, 2.5f)->show();
             if (autoPlayAfter) {

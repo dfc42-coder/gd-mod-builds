@@ -1,3 +1,3 @@
-# 3.39.0
-- Alignment for AutoPath generated macros: new setting "Auto Align Generated Macros" (default on). On early death (<=12 inputs, no late inputs) auto_macro.json playback automatically retries other -1/0/+1 frame offsets, remembers the successful offset in saved data, reports align offset on verified playback. Manual "Macro Frame Offset" still adds on top; alignment-scan per-click window alignment continues to work.
-- Includes v3.38 gd-sim move triggers/no-touch/groups, v3.37 auto-make macro, v3.36 recording fix, v3.35 playback diagnostics, v3.33 practice recording, etc.
+# 3.40.0
+- Per-click auto alignment for generated macros: during auto_macro.json playback, each click's measured earlier/later window asymmetry shifts that individual press/release frame by ±1 toward center; after scan completes/playback ends mid-run, auto_macro.json is rewritten with level metadata and playback restarts (up to 3 passes) with notification "Auto-aligning clicks: shifted N timing(s), retry x/3". Complements global -1/0/+1 frame auto-offset calibration.
+- Includes v3.39 auto frame offset alignment, v3.38 gd-sim move triggers/no-touch/groups, v3.37 auto-make macro, v3.36 recording fix, v3.33 practice recording, etc.

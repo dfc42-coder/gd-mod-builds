@@ -39,6 +39,9 @@ struct PlaybackState {
     int autoOffset = 0;
     int autoTriedMask = 0;
     bool autoRetryPending = false;
+    int autoFixTries = 0;
+    int autoFixDelay = 0;
+    bool autoFixPending = false;
     int currentOffset = 0;
     std::string name;
     std::string format;
@@ -920,6 +923,14 @@ static bool isAutoMacroFile() {
     return g_state.path.filename().string() == "auto_macro.json";
 }
 
+void resetAutoAlignment() {
+    g_state.autoOffset = 0;
+    g_state.autoTriedMask = 0;
+    g_state.autoFixTries = 0;
+    g_state.autoFixPending = false;
+    g_state.autoFixDelay = 0;
+}
+
 bool hasMacro() { return g_state.loaded; }
 std::string macroName() { return g_state.name; }
 std::filesystem::path macroPath() { return g_state.path; }
@@ -966,6 +977,8 @@ void start() {
         g_state.autoOffset = std::clamp(g_state.autoOffset, -1, 1);
     }
     g_state.autoRetryPending = false;
+    g_state.autoFixPending = false;
+    g_state.autoFixDelay = 0;
     g_state.playing = false;
     g_state.attemptActive = false;
     // Prepare controller state before marking playing, so clearing a stale
@@ -1039,6 +1052,10 @@ void tick(GJBaseGameLayer* base) {
                 return;
             }
         }
+        if (died && isAutoMacroFile() && g_state.autoFixTries < 3) {
+            g_state.autoFixPending = true;
+            g_state.autoFixDelay = 5;
+        }
         if (died) {
             Notification::create(fmt::format("Playback failed: died after {}/{} inputs ({} late)", processed, total, g_state.lateInputs),
                                  NotificationIcon::Warning, 2.5f)->show();
@@ -1099,6 +1116,10 @@ void tick(GJBaseGameLayer* base) {
     if (g_state.index >= g_state.inputs.size()) {
         g_state.playing = false;
         g_state.attemptActive = true;
+        if (isAutoMacroFile() && g_state.autoFixTries < 3) {
+            g_state.autoFixPending = true;
+            g_state.autoFixDelay = 120;
+        }
         if (g_state.lateInputs > 0) {
             Notification::create(fmt::format("Playback finished: {}/{} inputs ({} late — possible lag)", g_state.index, g_state.inputs.size(), g_state.lateInputs),
                                  NotificationIcon::Warning, 2.5f)->show();
@@ -1205,6 +1226,109 @@ bool normalizeWithResults(std::vector<frame_windows::WindowResult> const& result
     }
     Notification::create(fmt::format("Normalized macro ({} events shifted)", shifted), NotificationIcon::Success, 2.2f)->show();
     return true;
+}
+
+
+void maybeAutoNormalize(std::vector<frame_windows::WindowResult> const& results) {
+    if (!g_state.autoFixPending || !g_state.loaded || !isAutoMacroFile()) return;
+    bool enabled = true;
+    try { enabled = Mod::get()->getSettingValue<bool>("auto-align-macro"); } catch (...) {}
+    if (!enabled) { g_state.autoFixPending = false; return; }
+    if (g_state.autoFixDelay > 0) { --g_state.autoFixDelay; return; }
+    g_state.autoFixPending = false;
+    if (g_state.autoFixTries >= 3 || results.empty()) return;
+
+    auto inputs = g_state.inputs;
+    std::vector<bool> used(inputs.size(), false);
+    int shifted = 0;
+    int frameOffset = 0;
+    try { frameOffset = std::stoi(Mod::get()->getSettingValue<std::string>("macro-frame-offset")); } catch (...) {}
+    frameOffset = std::clamp(frameOffset, -1, 1) + g_state.autoOffset;
+    for (auto const& r : results) {
+        if (r.pressWindow > 0.0 && (r.earlierWindow > 0.0 || r.laterWindow > 0.0)) {
+            int bestIdx = -1;
+            int bestDist = 1000000;
+            for (std::size_t i = 0; i < inputs.size(); ++i) {
+                if (used[i] || !inputs[i].down || inputs[i].player2 != r.player2) continue;
+                int d = std::abs(inputs[i].frame - (static_cast<int>(r.frame) + 1 - frameOffset));
+                if (d < bestDist && d <= 2) { bestDist = d; bestIdx = static_cast<int>(i); }
+            }
+            if (bestIdx >= 0) {
+                double diff = (r.laterWindow - r.earlierWindow) * 0.5;
+                int delta = 0;
+                if (diff >= 0.25) delta = 1;
+                else if (diff <= -0.25) delta = -1;
+                used[static_cast<std::size_t>(bestIdx)] = true;
+                if (delta != 0) {
+                    inputs[static_cast<std::size_t>(bestIdx)].frame =
+                        std::max(0, inputs[static_cast<std::size_t>(bestIdx)].frame + delta);
+                    ++shifted;
+                }
+            }
+        }
+        if (r.releaseWindow > 0.0 && r.releaseFrame >= 0 &&
+            (r.releaseEarlier > 0.0 || r.releaseLater > 0.0)) {
+            int bestIdx = -1;
+            int bestDist = 1000000;
+            for (std::size_t i = 0; i < inputs.size(); ++i) {
+                if (used[i] || inputs[i].down || inputs[i].player2 != r.player2) continue;
+                int d = std::abs(inputs[i].frame - (static_cast<int>(r.releaseFrame) + 1 - frameOffset));
+                if (d < bestDist && d <= 2) { bestDist = d; bestIdx = static_cast<int>(i); }
+            }
+            if (bestIdx >= 0) {
+                double diff = (r.releaseLater - r.releaseEarlier) * 0.5;
+                int delta = 0;
+                if (diff >= 0.25) delta = 1;
+                else if (diff <= -0.25) delta = -1;
+                used[static_cast<std::size_t>(bestIdx)] = true;
+                if (delta != 0) {
+                    inputs[static_cast<std::size_t>(bestIdx)].frame =
+                        std::max(0, inputs[static_cast<std::size_t>(bestIdx)].frame + delta);
+                    ++shifted;
+                }
+            }
+        }
+    }
+    if (shifted == 0) return;
+    normalizeInputs(inputs);
+    std::string levelName;
+    int levelId = 0;
+    if (auto* pl = PlayLayer::get(); pl && pl->m_level) {
+        levelName = pl->m_level->m_levelName;
+        levelId = pl->m_level->m_levelID;
+    }
+    auto arr = matjson::Value::array();
+    for (auto const& in : inputs) {
+        arr.push(matjson::makeObject({
+            {"frame", in.frame}, {"down", in.down}, {"button", in.button}, {"player2", in.player2},
+        }));
+    }
+    auto root = matjson::makeObject({
+        {"format", "window-counter-macro"},
+        {"version", 1},
+        {"level", levelName},
+        {"levelId", levelId},
+        {"count", static_cast<int>(inputs.size())},
+        {"inputs", arr},
+    });
+    auto path = g_state.path;
+    std::ofstream f(path, std::ios::binary);
+    if (!f) return;
+    f << root.dump(2);
+    f.close();
+    std::string err;
+    const int nextTry = g_state.autoFixTries + 1;
+    if (!loadFile(path, &err)) {
+        Notification::create("Auto-align save/load failed: " + err, NotificationIcon::Warning, 2.5f)->show();
+        return;
+    }
+    Notification::create(fmt::format("Auto-aligning clicks: shifted {} timing(s), retry {}/3", shifted, nextTry),
+                         NotificationIcon::Info, 2.2f)->show();
+    geode::queueInMainThread([nextTry] {
+        g_state.autoFixTries = nextTry;
+        g_state.autoRetryPending = true;
+        start();
+    });
 }
 
 }
