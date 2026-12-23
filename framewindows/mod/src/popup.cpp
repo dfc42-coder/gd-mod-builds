@@ -279,6 +279,358 @@ public:
     }
 };
 
+class MacroEditPopup : public geode::Popup {
+protected:
+    std::vector<MacroInput> m_inputs;
+    std::vector<MacroInput> m_pageInputs;
+    int m_page = 1;
+    int m_selected = 0;
+    geode::TextInput* m_pageInput = nullptr;
+    geode::TextInput* m_frameInput = nullptr;
+    CCLabelBMFont* m_countLabel = nullptr;
+    CCLabelBMFont* m_actionLabel = nullptr;
+    CCLabelBMFont* m_buttonLabel = nullptr;
+    CCLabelBMFont* m_playerLabel = nullptr;
+    CCMenu* m_pageMenu = nullptr;
+    CCMenu* m_selectedMenu = nullptr;
+    CCScale9Sprite* m_selectedBg = nullptr;
+    CCLabelBMFont* m_empty1 = nullptr;
+    CCLabelBMFont* m_empty2 = nullptr;
+
+    CCPoint pt(float x, float y) const {
+        const auto sz = m_mainLayer->getContentSize();
+        return {sz.width / 2.f + x, sz.height / 2.f + y};
+    }
+    static const char* buttonName(int b) {
+        return b == 1 ? "Jump" : (b == 2 ? "Left" : (b == 3 ? "Right" : "Jump"));
+    }
+    void clampSel() {
+        if (m_inputs.empty()) { m_selected = 0; m_page = 1; return; }
+        m_selected = std::clamp(m_selected, 0, static_cast<int>(m_inputs.size()) - 1);
+        m_page = m_selected / 6 + 1;
+        if (m_page < 1) m_page = 1;
+    }
+    void rebuild() {
+        clampSel();
+        if (m_pageMenu) m_pageMenu->removeAllChildrenWithCleanup(true);
+        m_selectedBg = nullptr;
+        if (m_selectedMenu) m_selectedMenu->removeAllChildrenWithCleanup(true);
+        m_pageInputs.clear();
+        int pages = std::max(1, (static_cast<int>(m_inputs.size()) + 5) / 6);
+        m_page = std::clamp(m_page, 1, pages);
+        if (m_pageInput) m_pageInput->setString(std::to_string(m_page));
+        int start = (m_page - 1) * 6;
+        for (int i = 0; i < 6; ++i) {
+            int idx = start + i;
+            float y = pt(-91.f, 0.f).y; // unused
+            if (idx < static_cast<int>(m_inputs.size())) {
+                auto in = m_inputs[static_cast<std::size_t>(idx)];
+                m_pageInputs.push_back(in);
+                float yh = pt(0.f, 78.f - i * 29.f).y;
+                float yv = pt(0.f, 67.f - i * 29.f).y;
+                auto addLbl = [&](const char* text, int x, float y, float scale, GLubyte op) {
+                    auto* l = CCLabelBMFont::create(text, "chatFont.fnt");
+                    if (!l) return;
+                    l->setScale(scale); l->setOpacity(op);
+                    l->setPosition(pt(static_cast<float>(x), y - (m_mainLayer->getContentSize().height / 2.f - 123.5f)));
+                    m_pageMenu->addChild(l);
+                };
+                // use raw centered coords helper instead of pt quirks
+                auto P2 = [&](float x, float yy) { return pt(x, yy); };
+                addLbl("Frame", -153, 78.f - i * 29.f, 0.525f, 134);
+                addLbl(std::to_string(in.frame).c_str(), -153, 67.f - i * 29.f, 0.55f, 218);
+                addLbl("Button", -112, 78.f - i * 29.f, 0.525f, 134);
+                addLbl(buttonName(in.button), -112, 67.f - i * 29.f, 0.55f, 218);
+                addLbl("Action", -69, 78.f - i * 29.f, 0.525f, 134);
+                addLbl(in.down ? "Hold" : "Release", -69, 67.f - i * 29.f, 0.55f, 218);
+                addLbl("Player", -31, 78.f - i * 29.f, 0.525f, 134);
+                addLbl(in.player2 ? "Two" : "One", -31, 67.f - i * 29.f, 0.55f, 218);
+                // separator
+                auto* sep = CCLabelBMFont::create("_____________________", "chatFont.fnt");
+                if (sep) { sep->setColor({0,0,0}); sep->setOpacity(80); sep->setPosition(pt(-91.f, 93.5f - i * 29.f)); m_pageMenu->addChild(sep); }
+                // clickable row
+                auto* bg = CCScale9Sprite::create("square02b_001.png", {0,0,80,80});
+                if (bg) {
+                    bg->setContentSize({194.f, 28.f});
+                    bg->setOpacity(0);
+                    bg->setPosition(pt(-91.f, 72.5f - i * 29.f));
+                    auto* btn = CCMenuItemSpriteExtra::create(bg, this, menu_selector(MacroEditPopup::onPickRow));
+                    btn->setTag(idx);
+                    m_pageMenu->addChild(btn);
+                }
+            }
+        }
+        bool empty = m_inputs.empty();
+        if (!empty) {
+            int selRow = clamp(m_selected, (m_page - 1) * 6, (m_page - 1) * 6 + 5) - (m_page - 1) * 6;
+            auto* bg = CCScale9Sprite::create("square02b_001.png", {0,0,80,80});
+            if (bg) {
+                bg->setContentSize({471.f, 65.f});
+                bg->setColor({232, 255, 0});
+                bg->setOpacity(44);
+                bg->setPosition(pt(-91.f, 72.5f - selRow * 29.f));
+                m_pageMenu->addChild(bg, -1);
+                m_selectedBg = bg;
+            }
+        }
+        if (m_empty1) m_empty1->setVisible(empty);
+        if (m_empty2) m_empty2->setVisible(empty);
+        if (m_selectedMenu) m_selectedMenu->setVisible(!empty);
+        if (m_selectedBg) m_selectedBg->setVisible(!empty);
+        if (!empty) {
+            auto const& in = m_inputs[static_cast<std::size_t>(std::clamp(m_selected, 0, static_cast<int>(m_inputs.size()) - 1))];
+            if (m_frameInput) m_frameInput->setString(std::to_string(in.frame));
+            if (m_buttonLabel) m_buttonLabel->setString(buttonName(in.button));
+            if (m_actionLabel) m_actionLabel->setString(in.down ? "Hold" : "Release");
+            if (m_playerLabel) m_playerLabel->setString(in.player2 ? "Two" : "One");
+        }
+        if (m_countLabel) m_countLabel->setString(fmt::format("Inputs: {}", m_inputs.size()).c_str());
+    }
+    void onPickRow(CCObject* sender) {
+        auto* item = typeinfo_cast<CCMenuItem*>(sender);
+        if (!item) return;
+        int idx = item->getTag();
+        if (idx >= 0 && idx < static_cast<int>(m_inputs.size())) {
+            m_selected = idx;
+            rebuild();
+        }
+    }
+    void onPageLeft(CCObject*) {
+        if (m_page > 1) { --m_page; m_selected = (m_page - 1) * 6; rebuild(); }
+    }
+    void onPageRight(CCObject*) {
+        int pages = std::max(1, (static_cast<int>(m_inputs.size()) + 5) / 6);
+        if (m_page < pages) { ++m_page; m_selected = (m_page - 1) * 6; rebuild(); }
+    }
+    void setPage(int p) {
+        int pages = std::max(1, (static_cast<int>(m_inputs.size()) + 5) / 6);
+        m_page = std::clamp(p, 1, pages);
+        m_selected = std::min(static_cast<int>(m_inputs.size()) - 1, (m_page - 1) * 6);
+        if (m_selected < 0) m_selected = 0;
+        rebuild();
+    }
+    void nudgeFrame(int delta) {
+        if (m_inputs.empty()) return;
+        clampSel();
+        auto& in = m_inputs[static_cast<std::size_t>(m_selected)];
+        in.frame = std::max(0, in.frame + delta);
+        rebuild();
+    }
+    void onFrameLeft(CCObject*) { nudgeFrame(-1); }
+    void onFrameRight(CCObject*) { nudgeFrame(1); }
+    void onButtonLeft(CCObject*) {
+        if (m_inputs.empty()) return; clampSel();
+        auto& in = m_inputs[static_cast<std::size_t>(m_selected)];
+        in.button = in.button <= 1 ? 3 : in.button - 1; rebuild();
+    }
+    void onButtonRight(CCObject*) {
+        if (m_inputs.empty()) return; clampSel();
+        auto& in = m_inputs[static_cast<std::size_t>(m_selected)];
+        in.button = in.button >= 3 ? 1 : in.button + 1; rebuild();
+    }
+    void onActionLeft(CCObject*) { onActionToggle(nullptr); }
+    void onActionRight(CCObject*) { onActionToggle(nullptr); }
+    void onActionToggle(CCObject*) {
+        if (m_inputs.empty()) return; clampSel();
+        auto& in = m_inputs[static_cast<std::size_t>(m_selected)];
+        in.down = !in.down; rebuild();
+    }
+    void onPlayerLeft(CCObject*) { onPlayerToggle(nullptr); }
+    void onPlayerRight(CCObject*) { onPlayerToggle(nullptr); }
+    void onPlayerToggle(CCObject*) {
+        if (m_inputs.empty()) return; clampSel();
+        auto& in = m_inputs[static_cast<std::size_t>(m_selected)];
+        in.player2 = !in.player2; rebuild();
+    }
+    void onAddInput(CCObject*) {
+        MacroInput in;
+        int frame = 0;
+        if (!m_inputs.empty()) frame = m_inputs.back().frame + 1;
+        in.frame = frame; in.button = 1; in.down = true; in.player2 = false;
+        m_inputs.push_back(in);
+        std::stable_sort(m_inputs.begin(), m_inputs.end(), [](MacroInput const& a, MacroInput const& b){ return a.frame < b.frame; });
+        m_selected = 0;
+        for (int i = 0; i < static_cast<int>(m_inputs.size()); ++i) if (m_inputs[i].frame == frame) m_selected = i;
+        rebuild();
+    }
+    void onRemoveInput(CCObject*) {
+        if (m_inputs.empty()) return;
+        clampSel();
+        m_inputs.erase(m_inputs.begin() + m_selected);
+        clampSel();
+        rebuild();
+    }
+    void onApply(CCObject*) {
+        if (m_inputs.empty()) {
+            Notification::create("No macro actions to apply", NotificationIcon::Warning, 1.8f)->show();
+            return;
+        }
+        std::string err;
+        if (!MacroPlayback::applyInputs(m_inputs, &err)) {
+            Notification::create("Apply failed: " + err, NotificationIcon::Error, 2.2f)->show();
+            return;
+        }
+        this->onClose(nullptr);
+    }
+    void onClear(CCObject*) {
+        m_inputs.clear(); m_selected = 0; m_page = 1; rebuild();
+    }
+    void onMerge(CCObject*) {
+        auto* self = this;
+        if (auto* p = MacroSelectPopup::create([self](std::filesystem::path const& path) {
+            if (!self) return;
+            std::string err;
+            if (!MacroPlayback::mergeFileInto(self->m_inputs, path, &err)) {
+                Notification::create("Merge failed: " + err, NotificationIcon::Warning, 2.2f)->show();
+                return;
+            }
+            std::stable_sort(self->m_inputs.begin(), self->m_inputs.end(), [](MacroInput const& a, MacroInput const& b){ return a.frame < b.frame; });
+            self->rebuild();
+        })) p->show();
+    }
+
+    bool init() {
+        if (!Popup::init(438.f, 247.f, "GJ_square02.png")) return false;
+        this->setTitle("");
+        if (m_bgSprite) m_bgSprite->setColor({96, 101, 112});
+        m_inputs = MacroPlayback::inputsSnapshot();
+        auto size = m_mainLayer->getContentSize();
+
+        auto* mainMenu = CCMenu::create();
+        mainMenu->setPosition({0.f, 0.f});
+        m_mainLayer->addChild(mainMenu, 3);
+        m_pageMenu = CCMenu::create();
+        m_pageMenu->setPosition({0.f, 0.f});
+        m_mainLayer->addChild(m_pageMenu, 2);
+        m_selectedMenu = CCMenu::create();
+        m_selectedMenu->setPosition({0.f, 0.f});
+        m_mainLayer->addChild(m_selectedMenu, 3);
+
+        auto addLbl = [&](CCNode* parent, const char* text, const char* font, float scale, float x, float y, GLubyte op = 255) {
+            auto* l = CCLabelBMFont::create(text, font);
+            if (!l) return (CCLabelBMFont*)nullptr;
+            l->setScale(scale); l->setOpacity(op);
+            l->setPosition(pt(x, y));
+            parent->addChild(l);
+            return l;
+        };
+        addLbl(m_mainLayer, "Edit Macro", "goldFont.fnt", 0.55f, 117.f, 104.f);
+        m_countLabel = addLbl(m_mainLayer, "Inputs: 0", "chatFont.fnt", 0.45f, -187.f, 112.f, 99);
+        if (m_countLabel) m_countLabel->setAnchorPoint({0.f, 0.5f});
+        addLbl(m_mainLayer, "Page", "bigFont.fnt", 0.26f, 23.5f, 108.f);
+
+        m_empty1 = addLbl(m_mainLayer, "Empty", "bigFont.fnt", 0.85f, -91.f, 0.f, 174);
+        m_empty2 = addLbl(m_mainLayer, "No Input", "bigFont.fnt", 0.625f, 117.f, 0.f, 174);
+
+        auto addBg = [&](CCNode* parent, CCPoint pos, CCPoint sz, ccColor3B col, GLubyte op, float scale = 1.f) {
+            auto* bg = CCScale9Sprite::create("square02b_001.png", {0,0,80,80});
+            if (!bg) return (CCScale9Sprite*)nullptr;
+            bg->setColor(col); bg->setOpacity(op); bg->setScale(scale);
+            bg->setAnchorPoint({0.5f, 0.5f});
+            bg->setPosition(pos);
+            bg->setContentSize(sz);
+            parent->addChild(bg);
+            return bg;
+        };
+        addBg(m_mainLayer, pt(-91.f, 0.f), {194.f, 209.f}, {0,0,0}, 78);
+        addBg(m_mainLayer, pt(117.f, 4.f), {151.f, 167.f}, {0,0,0}, 78);
+
+
+        m_pageInput = geode::TextInput::create(36.f, "1");
+        m_pageInput->setPosition(pt(23.5f, 91.f));
+        m_pageInput->setScale(0.55f);
+        m_pageInput->setString("1");
+        m_pageInput->setCallback([this](std::string const& t) {
+            try { int p = std::stoi(t); if (p > 0) setPage(p); } catch (...) {}
+        });
+        m_mainLayer->addChild(m_pageInput, 4);
+
+        auto arrow = [&](CCNode* parent, float x, float y, bool flip, SEL_MenuHandler cb) {
+            auto* spr = CCSprite::createWithSpriteFrameName("GJ_arrow_01_001.png");
+            if (!spr) return;
+            if (flip) spr->setFlipX(true);
+            spr->setScale(0.55f);
+            auto* b = CCMenuItemSpriteExtra::create(spr, this, cb);
+            b->setPosition(pt(x, y));
+            parent->addChild(b);
+        };
+        arrow(m_mainLayer, -199.f, 0.f, false, menu_selector(MacroEditPopup::onPageLeft));
+        arrow(m_mainLayer, 17.f, 0.f, true, menu_selector(MacroEditPopup::onPageRight));
+
+        auto addButton = [&](CCNode* parent, const char* text, float x, float y, SEL_MenuHandler cb, float scale = 0.5f) {
+            auto* spr = ButtonSprite::create(text);
+            if (!spr) return;
+            spr->setScale(scale);
+            auto* b = CCMenuItemSpriteExtra::create(spr, this, cb);
+            b->setPosition(pt(x, y));
+            parent->addChild(b);
+        };
+        addButton(m_mainLayer, "Apply", 185.f, -99.f, menu_selector(MacroEditPopup::onApply));
+        addButton(m_mainLayer, "Merge", 72.f, -99.f, menu_selector(MacroEditPopup::onMerge));
+        addButton(m_mainLayer, "Clear", 128.5f, -99.f, menu_selector(MacroEditPopup::onClear));
+        auto addIcon = [&](CCNode* parent, const char* frame, float scale, float x, float y, SEL_MenuHandler cb) {
+            auto* spr = CCSprite::createWithSpriteFrameName(frame);
+            if (!spr) return;
+            spr->setScale(scale);
+            auto* b = CCMenuItemSpriteExtra::create(spr, this, cb);
+            b->setPosition(pt(x, y));
+            parent->addChild(b);
+        };
+        addIcon(m_mainLayer, "GJ_plusBtn_001.png", 0.45f, 23.5f, -94.f, menu_selector(MacroEditPopup::onAddInput));
+        addIcon(m_mainLayer, "GJ_deleteSongBtn_001.png", 0.55f, 23.5f, -64.f, menu_selector(MacroEditPopup::onRemoveInput));
+
+        addLbl(m_selectedMenu, "Selected Input", "bigFont.fnt", 0.4f, 117.f, 73.f, 196);
+        float xPos = 57.f, yPos = 44.5f;
+        // Build labels manually to avoid lambda return issues
+        auto selLabel = [&](const char* text, float x, float y, float scale, GLubyte op, CCPoint anchor = {0.5f, 0.5f}) {
+            auto* l = CCLabelBMFont::create(text, "bigFont.fnt");
+            if (!l) return (CCLabelBMFont*)nullptr;
+            l->setScale(scale); l->setOpacity(op); l->setAnchorPoint(anchor);
+            l->setPosition(pt(x, y));
+            m_selectedMenu->addChild(l);
+            return l;
+        };
+        selLabel("Frame:", xPos, yPos, 0.375f, 255, {0.f, 0.5f});
+        m_frameInput = geode::TextInput::create(70.f, "0");
+        m_frameInput->setPosition(pt(xPos + 91.f, yPos));
+        m_frameInput->setScale(0.625f);
+        m_frameInput->setCallback([this](std::string const& t) {
+            if (m_inputs.empty()) return;
+            try { int f = std::stoi(t); if (f >= 0) { m_inputs[static_cast<std::size_t>(m_selected)].frame = f; rebuild(); } } catch (...) {}
+        });
+        m_selectedMenu->addChild(m_frameInput, 2);
+        arrow(m_selectedMenu, xPos + 62.f, yPos, false, menu_selector(MacroEditPopup::onFrameLeft));
+        arrow(m_selectedMenu, xPos + 120.f, yPos, true, menu_selector(MacroEditPopup::onFrameRight));
+
+        selLabel("Button:", xPos, yPos - 35.f, 0.375f, 255, {0.f, 0.5f});
+        arrow(m_selectedMenu, xPos + 62.f, yPos - 35.f, false, menu_selector(MacroEditPopup::onButtonLeft));
+        arrow(m_selectedMenu, xPos + 120.f, yPos - 35.f, true, menu_selector(MacroEditPopup::onButtonRight));
+        addBg(m_selectedMenu, pt(xPos + 91.f, yPos - 35.f), {140.f, 60.f}, {0,0,0}, 90, 0.3125f);
+        m_buttonLabel = selLabel("Jump", xPos + 91.f, yPos - 35.f, 0.375f, 255);
+
+        selLabel("Action:", xPos, yPos - 66.f, 0.375f, 255, {0.f, 0.5f});
+        arrow(m_selectedMenu, xPos + 62.f, yPos - 66.f, false, menu_selector(MacroEditPopup::onActionLeft));
+        arrow(m_selectedMenu, xPos + 120.f, yPos - 66.f, true, menu_selector(MacroEditPopup::onActionRight));
+        addBg(m_selectedMenu, pt(xPos + 91.f, yPos - 66.f), {140.f, 60.f}, {0,0,0}, 90, 0.3125f);
+        m_actionLabel = selLabel("Hold", xPos + 91.f, yPos - 66.f, 0.375f, 255);
+
+        selLabel("Player:", xPos, yPos - 97.f, 0.375f, 255, {0.f, 0.5f});
+        arrow(m_selectedMenu, xPos + 62.f, yPos - 97.f, false, menu_selector(MacroEditPopup::onPlayerLeft));
+        arrow(m_selectedMenu, xPos + 120.f, yPos - 97.f, true, menu_selector(MacroEditPopup::onPlayerRight));
+        addBg(m_selectedMenu, pt(xPos + 91.f, yPos - 97.f), {140.f, 60.f}, {0,0,0}, 90, 0.3125f);
+        m_playerLabel = selLabel("One", xPos + 91.f, yPos - 97.f, 0.375f, 255);
+
+        rebuild();
+        return true;
+    }
+public:
+    static MacroEditPopup* create() {
+        auto ret = new MacroEditPopup();
+        if (ret && ret->init()) { ret->autorelease(); return ret; }
+        delete ret; return nullptr;
+    }
+};
+
 class NoteEditPopup : public geode::Popup {
 protected:
     geode::TextInput* m_input = nullptr;
@@ -1408,11 +1760,7 @@ protected:
         }
     }
     void onEditPanel(CCObject*) {
-        m_actionDraft = MacroPlayback::inputsSnapshot();
-        m_actionSel = 0;
-        m_actionPage = 1;
-        m_page = 12;
-        updatePage();
+        if (auto* p = MacroEditPopup::create()) p->show();
     }
     void onOpenResultsPanel(CCObject*) {
         m_page = 4;
@@ -1956,6 +2304,7 @@ protected:
 
     bool init() {
         if (!Popup::init(455.f, 271.f, "GJ_square02.png")) return false;
+        if (m_bgSprite) m_bgSprite->setColor({96, 101, 112});
         this->setID("window-counter-popup"_spr);
         auto size = m_mainLayer->getContentSize();
         m_root = CCMenu::create();
