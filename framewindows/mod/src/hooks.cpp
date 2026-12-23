@@ -9,6 +9,7 @@
 #include <Geode/modify/CCCircleWave.hpp>
 #include <Geode/modify/RingObject.hpp>
 #include <Geode/modify/CCScheduler.hpp>
+#include <Geode/modify/LevelInfoLayer.hpp>
 #include <chrono>
 #include <Geode/utils/string.hpp>
 #include <Geode/binding/ButtonSprite.hpp>
@@ -869,4 +870,28 @@ class $modify(FrameWindowsPlayLayer, PlayLayer) {
         frame_windows::Controller::get().onExit(this);
         PlayLayer::onExit();
     }
+class $modify(FrameWindowsLevelInfoLayer, LevelInfoLayer) {
+    bool init(GJGameLevel* level, bool challenge) {
+        if (!LevelInfoLayer::init(level, challenge)) return false;
+        if (this->getChildByID("frame-windows-layout-button")) return true;
+        auto* menu = CCMenu::create();
+        menu->setPosition({0.f, 0.f});
+        menu->setID("frame-windows-layout-menu"_spr);
+        auto* spr = ButtonSprite::create("Layout");
+        spr->setScale(0.55f);
+        auto* btn = CCMenuItemSpriteExtra::create(spr, this, menu_selector(FrameWindowsLevelInfoLayer::onLayoutButton));
+        btn->setID("frame-windows-layout-button");
+        auto win = CCDirector::sharedDirector()->getWinSize();
+        btn->setPosition({72.f, win.height * 0.25f});
+        menu->addChild(btn);
+        this->addChild(menu, 100);
+        return true;
+    }
+    void onLayoutButton(CCObject*) {
+        bool on = !Mod::get()->getSettingValue<bool>("layout-mode");
+        Mod::get()->setSettingValue<bool>("layout-mode", on);
+        Notification::create(on ? "Layout Mode ON" : "Layout Mode OFF", NotificationIcon::Info, 1.5f)->show();
+    }
+};
+
 };
