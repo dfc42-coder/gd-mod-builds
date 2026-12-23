@@ -17,6 +17,11 @@ struct Object : public Entity {
      */
     int prio;
 
+    Vec2D basePos;
+    Vec2D offset;
+    std::vector<int> groups;
+    bool noTouch = false;
+
     Object() = default;
     Object(Vec2D size, std::unordered_map<int, std::string>&& fields);
 

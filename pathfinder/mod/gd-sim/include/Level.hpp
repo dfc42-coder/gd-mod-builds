@@ -12,6 +12,19 @@
 class Level {
 	/// Called by constructor, applies level settings to the initial player state
 	void initLevelSettings(std::string const& lvlSettings, Player& player);
+
+	struct MoveTrigger {
+		Vec2D pos;
+		float dx = 0.f;
+		float dy = 0.f;
+		float duration = 0.f;
+		int targetGroup = 0;
+		bool touchTriggered = false;
+		int easing = 0;
+	};
+	std::vector<MoveTrigger> moveTriggers;
+	std::vector<ObjectContainer*> movableObjects;
+	void updateMovingObjects(int frameIndex);
  public:
  	/**
  	 * All player states are stored, including previous states. This way, Pathfinder

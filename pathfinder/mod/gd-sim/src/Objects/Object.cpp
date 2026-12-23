@@ -3,6 +3,7 @@
 #include <Level.hpp>
 #include <string>
 #include <cmath>
+#include <algorithm>
 
 #include <Block.hpp>
 #include <Hazard.hpp>
@@ -160,6 +161,18 @@ std::optional<ObjectContainer> Object::create(std::unordered_map<int, std::strin
 }
 
 
+static std::vector<int> parseGroups(std::string const& raw) {
+	std::vector<int> out;
+	std::string cur;
+	for (char c : raw) {
+		if (c == '.' || c == ',') {
+			if (!cur.empty()) { int g = atoi(cur.c_str()); if (g > 0) out.push_back(g); cur.clear(); }
+		} else cur.push_back(c);
+	}
+	if (!cur.empty()) { int g = atoi(cur.c_str()); if (g > 0) out.push_back(g); }
+	return out;
+}
+
 Object::Object(Vec2D s, std::unordered_map<int, std::string>&& fields) {
 	size = s;
 
@@ -167,6 +180,20 @@ Object::Object(Vec2D s, std::unordered_map<int, std::string>&& fields) {
 	pos.y = stod_def(fields[3]);
 	rotation = -stod_def(fields[6]);
 	prio = 0;
+	basePos = pos;
+
+	// No-touch / passable blocks and decorations must not collide.
+	noTouch = fields[121] == "1" || fields[134] == "1";
+	groups = parseGroups(fields[33]);
+	for (int g : parseGroups(fields[57])) {
+		if (std::find(groups.begin(), groups.end(), g) == groups.end()) groups.push_back(g);
+	}
+	// Some older level strings store groups as key 57 with dot list only;
+	// also accept 33 as single group.
+	if (groups.empty() && !fields[33].empty()) {
+		int g = atoi(fields[33].c_str());
+		if (g > 0) groups.push_back(g);
+	}
 
 	float scale = stod_def(fields[32], 1);
 	float scalex = stod_def(fields[128], 1);
@@ -177,6 +204,7 @@ Object::Object(Vec2D s, std::unordered_map<int, std::string>&& fields) {
 }
 
 bool Object::touching(Player const& player) const {
+	if (noTouch) return false;
 	int r = std::abs(rotation);
 	return intersects((r == 0 || r == 90 || r == 180 || r == 270) ? player.unrotatedHitbox() : (Entity&)player);
 }

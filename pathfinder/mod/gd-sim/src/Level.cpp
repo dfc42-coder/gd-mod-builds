@@ -1,4 +1,6 @@
 #include <sstream>
+#include <cmath>
+#include <algorithm>
 #include <iomanip>
 #include <Level.hpp>
 
@@ -70,6 +72,19 @@ Level::Level(std::string const& lvlString) {
 			player.pos.y = stod_def(obj[3], 0);
 		}
 
+		if (obj[1] == "901") {
+			MoveTrigger t;
+			t.pos = { stod_def(obj[2], 0.f), stod_def(obj[3], 0.f) };
+			t.dx = stod_def(obj[28], 0.f) * 30.f;
+			t.dy = stod_def(obj[29], 0.f) * 30.f;
+			t.duration = stod_def(obj[10], 0.f);
+			t.targetGroup = atoi(obj[51].c_str());
+			t.touchTriggered = obj[11] == "1";
+			t.easing = atoi(obj[30].c_str());
+			if (t.targetGroup > 0 && (t.dx != 0.f || t.dy != 0.f)) moveTriggers.push_back(t);
+			continue;
+		}
+
 		if (auto ob_o = Object::create(std::move(obj))) {
 			auto ob = ob_o.value();
 
@@ -87,8 +102,52 @@ Level::Level(std::string const& lvlString) {
 		}
 	}
 
+	// Collect objects that can be moved by group-based move triggers.
+	for (auto& section : sections) {
+		for (auto& o : section) {
+			if (!o->groups.empty()) movableObjects.push_back(&o);
+		}
+	}
+
 	player.level = this;
 	gameStates.push_back(player);
+}
+
+void Level::updateMovingObjects(int frameIndex) {
+	if (movableObjects.empty()) return;
+	// Reset offsets for objects that may have been moved in a discarded branch.
+	for (auto* o : movableObjects) o->pos = o->basePos;
+	if (moveTriggers.empty()) return;
+
+	for (auto* o : movableObjects) {
+		Vec2D total{0.f, 0.f};
+		for (auto const& t : moveTriggers) {
+			bool match = false;
+			for (int g : o->groups) if (g == t.targetGroup) { match = true; break; }
+			if (!match) continue;
+			int start = -1;
+			for (int i = 1; i < static_cast<int>(gameStates.size()); ++i) {
+				auto const& st = gameStates[i];
+				bool xReached = st.pos.x >= t.pos.x - 15.f;
+				bool yReached = !t.touchTriggered || std::abs(st.pos.y - t.pos.y) <= 45.f;
+				if (xReached && yReached) { start = i; break; }
+			}
+			if (start < 0) continue;
+			double durationFrames = static_cast<double>(t.duration) * 240.0;
+			double progress = durationFrames <= 0.0 ? 1.0 : (static_cast<double>(frameIndex - start)) / durationFrames;
+			progress = std::clamp(progress, 0.0, 1.0);
+			// Basic easing approximation matching common GD easing modes.
+			if (t.easing >= 1 && t.easing <= 3) {
+				if (t.easing == 1) progress = progress * progress;
+				else if (t.easing == 2) progress = 1.0 - (1.0 - progress) * (1.0 - progress);
+				else progress = progress * progress * (3.0 - 2.0 * progress);
+			}
+			total.x += t.dx * static_cast<float>(progress);
+			total.y += t.dy * static_cast<float>(progress);
+		}
+		o->offset = total;
+		o->pos = o->basePos + total;
+	}
 }
 
 Player& Level::runFrame(bool pressed, float dt) {
@@ -100,6 +159,7 @@ Player& Level::runFrame(bool pressed, float dt) {
 
 	p.dt = dt;
 	p.preCollision(pressed);
+	updateMovingObjects(static_cast<int>(gameStates.size()));
 
 	// Objects from previous, current, and next section are all collision tested
 	size_t sectionIdx = std::min(std::max(0, (int)(p.pos.x / sectionSize)), (int)sections.size() - 1);

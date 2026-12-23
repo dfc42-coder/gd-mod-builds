@@ -1,3 +1,4 @@
-# 3.37.0
-- Auto-play can now auto-make a macro: added setting "Auto Make Macro If Missing" (default true). When no matching macro exists on level entry, autoStartMacro runs AutoPath gd-sim generator automatically, saves imports/auto_macro.json with level metadata, loads it, and starts playback automatically. AutoPath uses random_device seed and corrected x/y finish check, improved auto-play continuation.
-- Includes v3.36 recording stuck-state fix, v3.35 playback gating/diagnostics, v3.34 verification, v3.33 practice recording, etc.
+# 3.38.0
+- Extended AutoPath/gd-sim compatibility for complex levels: supports No-Touch/passable objects (properties 121/134 no longer collide), object groups (keys 33/57), and basic Move triggers (id 901) — parses duration/x/y/easing/group and dynamically updates moved blocks, hazards, portals, orbs and pads per simulation frame (rollback-safe deterministic offsets).
+- Auto-path remains auto-triggered when no matching macro exists ("Auto Make Macro If Missing" default on); generated macro includes level metadata and auto-plays.
+- Includes v3.37 auto-generate macro, v3.36 recording stuck-state fix, v3.35 playback diagnostics, v3.33 practice recording, etc.
