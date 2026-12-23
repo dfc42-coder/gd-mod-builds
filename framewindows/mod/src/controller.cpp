@@ -752,6 +752,9 @@ bool Controller::completeLevel(PlayLayer* layer) {
         m_baseDeath = kFinishFrame;
         m_baseObject = nullptr;
 
+        if (MacroRecorder::recording() && MacroRecorder::hasRecording()) {
+            MacroRecorder::stop(); // auto-save completed recording as playable macro
+        }
         if (!m_results.empty()) {
             saveResults();
             saveSession("autosave", false);

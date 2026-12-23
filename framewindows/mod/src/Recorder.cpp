@@ -39,8 +39,12 @@ void stop() {
     Notification::create("Macro recording stopped (0 inputs)", NotificationIcon::Info, 1.5f)->show();
 }
 void onReset() {
-    // A death/retry starts a new attempt; don't concatenate attempts.
+    // A death/retry starts a fresh attempt from the level start. Keep recording
+    // active so the next attempt is captured as a complete playable macro.
     if (!g_recording) return;
+    if (!g_inputs.empty()) {
+        Notification::create("Recording restarted from start (new attempt)", NotificationIcon::Info, 1.5f)->show();
+    }
     g_inputs.clear();
 }
 void onFullRestart() {
