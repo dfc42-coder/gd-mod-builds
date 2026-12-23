@@ -3,6 +3,7 @@
 #include "Precision.hpp"
 #include "Recorder.hpp"
 #include <fstream>
+#include <cmath>
 #include <matjson.hpp>
 
 using namespace geode::prelude;
