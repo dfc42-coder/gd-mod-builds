@@ -10,6 +10,7 @@
 #include <Geode/utils/file.hpp>
 #include <Geode/cocos/support/zip_support/ZipUtils.h>
 #include <algorithm>
+#include <chrono>
 #include <fstream>
 #include <sstream>
 #include <cmath>
@@ -880,6 +881,7 @@ bool loadLatest(std::string* error) {
         auto ps = p.string();
         if (lowExt2(p) != ".json" || ps.find("imports") == std::string::npos) continue;
         if (p.filename().string() == "normalized_macro.json") continue;
+        bool levelOk = wantName.empty();
         if (!wantName.empty()) {
             try {
                 std::ifstream f(p);
@@ -887,18 +889,32 @@ bool loadLatest(std::string* error) {
                 auto parsed = matjson::parse(buf.str());
                 if (parsed.isOk()) {
                     auto root = parsed.unwrap();
-                    if (root.isObject() && root.contains("level") && root["level"].isString()) {
-                        auto lv = root["level"].asString().unwrapOr("");
-                        if (!lv.empty() && lv != wantName) continue;
+                    if (root.isObject()) {
+                        if (root.contains("level") && root["level"].isString()) {
+                            auto lv = root["level"].asString().unwrapOr("");
+                            if (lv == wantName) levelOk = true;
+                        }
+                        if (!levelOk && curLevel && root.contains("levelId") && root["levelId"].isNumber()) {
+                            auto lid = root["levelId"].asInt().unwrapOr(0);
+                            if (lid != 0 && lid == curLevel->m_levelID) levelOk = true;
+                        }
                     }
                 }
             } catch (...) {}
         }
+        if (!levelOk) continue;
         if (loadFile(p, error)) return true;
     }
-    // 4) Pathfinder latest.gdr2 without level metadata is a fallback after exact matches.
+    // 4) Pathfinder latest.gdr2 without level metadata: only use fresh files so a
+    // stale macro from another level is not auto-played on the wrong level.
     for (auto const& p : files) {
         if (!isPathfinderLatest(p)) continue;
+        std::error_code ec;
+        auto ft = std::filesystem::last_write_time(p, ec);
+        if (ec) continue;
+        auto now = std::filesystem::file_time_type::clock::now();
+        auto age = std::chrono::duration_cast<std::chrono::seconds>(now - ft).count();
+        if (age > 600) continue;
         if (loadFile(p, error)) return true;
     }
     // 5) Other formats only when filename names current level.
@@ -909,13 +925,6 @@ bool loadLatest(std::string* error) {
         if (e == ".gdr" || e == ".slc" || e == ".slc2" || e == ".slc3" || e == ".cml" || e == ".txt" || e == ".scbf1") {
             if (loadFile(p, error)) return true;
         }
-    }
-    // 6) Last-resort metadata-less imports JSON only (never arbitrary Download JSON).
-    for (auto const& p : files) {
-        if (lowExt2(p) != ".json") continue;
-        if (p.string().find("imports") == std::string::npos) continue;
-        if (p.filename().string() == "normalized_macro.json") continue;
-        if (loadFile(p, error)) return true;
     }
     if (error) *error = "No macro matches this level";
     return false;

@@ -1,2 +1,3 @@
-# 3.52.0
-- Macro panel Save now saves the macro only (recorded or loaded/edited macro), never window results; window counting remains the final step after macro cleanup. Edit Macro delete removes whole click sets (press+release matching pair) instead of leaving orphan holds/releases. Includes xDBot-style MacroEditPopup port and gray background from v3.51.0.
+# 3.53.0
+- Auto-play level matching tightened: imports JSON now requires matching level name or levelId (metadata-less generic macro.json no longer auto-runs on different levels); metadata-less Pathfinder latest.gdr2 only accepted if fresh (<=10 min); removed last-resort metadata-less JSON fallback.
+- HUD/Precision HUD reattached to running scene at high z-order during pause so frame window counter stays visible above PauseLayer, restored to PlayLayer on resume.

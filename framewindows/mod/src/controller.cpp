@@ -966,10 +966,38 @@ void Controller::pauseStart(PlayLayer* layer) {
     if (layer && layer == m_level) {
         m_paused = true;
     }
+    if (auto* scene = cocos2d::CCDirector::get()->getRunningScene()) {
+        if (m_hud && m_hud->getParent() != scene) {
+            m_hud->retain();
+            m_hud->removeFromParentAndCleanup(false);
+            scene->addChild(m_hud, 2000000);
+            m_hud->release();
+        }
+        if (m_precisionHud && m_precisionHud->getParent() != scene) {
+            m_precisionHud->retain();
+            m_precisionHud->removeFromParentAndCleanup(false);
+            scene->addChild(m_precisionHud, 2000001);
+            m_precisionHud->release();
+        }
+    }
 }
 
 void Controller::pauseEnd(PlayLayer* layer) {
     if (!layer || layer == m_level) m_paused = false;
+    if (m_level) {
+        if (m_hud && m_hud->getParent() != m_level) {
+            m_hud->retain();
+            m_hud->removeFromParentAndCleanup(false);
+            m_level->addChild(m_hud, 1000002);
+            m_hud->release();
+        }
+        if (m_precisionHud && m_precisionHud->getParent() != m_level) {
+            m_precisionHud->retain();
+            m_precisionHud->removeFromParentAndCleanup(false);
+            m_level->addChild(m_precisionHud, 1000002);
+            m_precisionHud->release();
+        }
+    }
 }
 
 void Controller::afterUpdate(GJBaseGameLayer* base) {
