@@ -701,11 +701,14 @@ class $modify(FrameWindowsPlayLayer, PlayLayer) {
         m_fields->autoMacroTried = true;
         if (this != PlayLayer::get()) return;
         if (!Mod::get()->getSettingValue<bool>("auto-macro")) return;
-        if (!MacroPlayback::hasMacro()) {
+        if (!MacroPlayback::playing()) {
             std::string err;
-            if (!MacroPlayback::loadLatest(&err)) return;
+            if (!MacroPlayback::loadLatest(&err)) {
+                Notification::create("Auto macro: " + err, NotificationIcon::Warning, 2.5f)->show();
+                return;
+            }
+            MacroPlayback::start();
         }
-        if (!MacroPlayback::playing()) MacroPlayback::start();
     }
 
     void addObject(GameObject* obj) {
