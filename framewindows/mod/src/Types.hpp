@@ -311,6 +311,8 @@ struct WindowResult {
     double suggestedWindow = 0.0;
     bool alignIndependent = false;
     bool disconnected = false;
+    double splitGap = 0.0;
+    double seg1Start = 0.0, seg1End = 0.0, seg2Start = 0.0, seg2End = 0.0;
     int alignPrevPress = -1;
     int alignPrevRelease = -1;
     int alignBestDelta = 0;

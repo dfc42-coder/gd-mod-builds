@@ -1,2 +1,2 @@
-# 3.58.0
-- Added disconnected window detection: probe checks interior of earlier/later valid ranges; if a dying gap exists inside, marks result disconnected (~). Frame window markers now show suffix symbols: ~ disconnected/approximate, ^ alignment/independent window, + overflow/clipped. Results persist disconnected flag. Includes v3.57 xDBot-style frame fixes rotation+limit/pause state preservation, v3.54 gdr2 export, v3.53 strict level matching + pause HUD, etc.
+# 3.59.0
+- Better disconnected windows like NaN stream example: scans valid/invalid runs around the click, records segment1/segment2 intervals + gap + widths, shows notification "THERE ARE 2 DISCONNECTED WINDOWS [w1] AND [w2] SEPARATED BY gap [s1,e1] U [s2,e2] w/..." and persists splitGap/seg ranges in results JSON; marker still gets ~ symbol.

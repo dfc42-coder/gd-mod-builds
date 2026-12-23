@@ -879,7 +879,12 @@ void Controller::scanRoute(
     bool& hitLimit,
     double* earlierOut,
     double* laterOut,
-    bool* disconnectedOut
+    bool* disconnectedOut,
+    double* gapOut,
+    double* seg1StartOut,
+    double* seg1EndOut,
+    double* seg2StartOut,
+    double* seg2EndOut
 ) {
     windowFrames = 0.0;
     checks = 1;
@@ -1031,14 +1036,50 @@ void Controller::scanRoute(
     }
     if (disconnectedOut) {
         *disconnectedOut = false;
-        if (!fastMode) {
-            if (earlyPass >= 2) {
-                int mid = earlyPass / 2;
-                if (!checkAt(true, mid, 0.0)) *disconnectedOut = true;
+        if (gapOut) *gapOut = 0.0;
+        if (seg1StartOut) *seg1StartOut = 0.0;
+        if (seg1EndOut) *seg1EndOut = 0.0;
+        if (seg2StartOut) *seg2StartOut = 0.0;
+        if (seg2EndOut) *seg2EndOut = 0.0;
+        if (!fastMode && (earlyPass + latePass) >= 2) {
+            const int lo = -static_cast<int>(earlyPass) - 1;
+            const int hi = static_cast<int>(latePass) + 1;
+            std::vector<std::pair<int, int>> runs;
+            bool inRun = false;
+            int runStart = 0, runEnd = 0;
+            for (int off = lo; off <= hi; ++off) {
+                bool ok = false;
+                if (off == 0) ok = true;
+                else if (off < 0) ok = checkAt(true, -off, 0.0);
+                else ok = checkAt(false, off, 0.0);
+                if (ok) {
+                    if (!inRun) { inRun = true; runStart = off; }
+                    runEnd = off;
+                } else if (inRun) {
+                    inRun = false;
+                    runs.push_back({runStart, runEnd});
+                }
             }
-            if (latePass >= 2) {
-                int mid = latePass / 2;
-                if (!checkAt(false, mid, 0.0)) *disconnectedOut = true;
+            if (inRun) runs.push_back({runStart, runEnd});
+            std::vector<std::pair<int, int>> substantial;
+            for (auto const& r : runs) if (r.second - r.first + 1 >= 1) substantial.push_back(r);
+            if (substantial.size() >= 2) {
+                int best1 = 0, best2 = 1;
+                for (int i = 0; i < static_cast<int>(substantial.size()); ++i) {
+                    int w = substantial[i].second - substantial[i].first + 1;
+                    if (i != best1 && w > substantial[best2].second - substantial[best2].first + 1) best2 = i;
+                }
+                if (substantial[best2].first < substantial[best1].first) std::swap(best1, best2);
+                *disconnectedOut = true;
+                double s1 = substantial[best1].first;
+                double e1 = substantial[best1].second + 1.0;
+                double s2 = substantial[best2].first;
+                double e2 = substantial[best2].second + 1.0;
+                if (gapOut) *gapOut = std::max(0.0, s2 - e1);
+                if (seg1StartOut) *seg1StartOut = s1;
+                if (seg1EndOut) *seg1EndOut = e1;
+                if (seg2StartOut) *seg2StartOut = s2;
+                if (seg2EndOut) *seg2EndOut = e2;
             }
         }
     }
@@ -1204,14 +1245,15 @@ bool Controller::scanClick(PlayLayer* layer, ClickJob& job) {
     double releaseEarlier = 0.0, releaseLater = 0.0;
     bool disconnected = false;
     bool releaseDisconnected = false;
+    double splitGap = 0.0, seg1S = 0.0, seg1E = 0.0, seg2S = 0.0, seg2E = 0.0;
     if (measurePress && !skipped) {
         scanRoute(layer, job, baseline, ScanAxis::Press, pressWindow, pressChecks, pressOver,
-                  &pressEarlier, &pressLater, &disconnected);
+                  &pressEarlier, &pressLater, &disconnected, &splitGap, &seg1S, &seg1E, &seg2S, &seg2E);
     }
     if (measureRelease && !ignoreRelease) {
         
         scanRoute(layer, job, baseline, ScanAxis::Release, releaseWindow, releaseChecks, releaseOver,
-                  &releaseEarlier, &releaseLater, &releaseDisconnected);
+                  &releaseEarlier, &releaseLater, &releaseDisconnected, nullptr, nullptr, nullptr, nullptr, nullptr);
     }
 
     const bool showPress = measurePress && !skipped && !pressOver && pressWindow > 0.0 && inRange(pressWindow);
@@ -1351,6 +1393,15 @@ bool Controller::scanClick(PlayLayer* layer, ClickJob& job) {
     wr.disconnected = disconnected || releaseDisconnected;
     if (job.wasBuffered) wr.comment = job.fromRing ? "buffered orb" : "buffered";
     wr.disconnected = disconnected || releaseDisconnected;
+    wr.splitGap = splitGap;
+    wr.seg1Start = seg1S; wr.seg1End = seg1E; wr.seg2Start = seg2S; wr.seg2End = seg2E;
+    if (disconnected && seg2E > seg1E && showPress) {
+        double w1 = seg1E - seg1S;
+        double w2 = seg2E - seg2S;
+        Notification::create(fmt::format("THERE ARE 2 DISCONNECTED WINDOWS\n[{:.2f}] AND [{:.2f}] SEPARATED BY {:.2f}\n[{:.2f}, {:.2f}] U [{:.2f}, {:.2f}] w/ {:.2f}",
+            w1, w2, splitGap, seg1S, seg1E, seg2S, seg2E, effectiveTps() / std::max(0.001, pressWindow)),
+            NotificationIcon::Info, 4.0f)->show();
+    }
     m_results.push_back(wr);
     // Autosave is deferred until the level is completed successfully.
 

@@ -305,7 +305,12 @@ private:
         bool& hitLimit,
         double* earlierOut = nullptr,
         double* laterOut = nullptr,
-        bool* disconnectedOut = nullptr
+        bool* disconnectedOut = nullptr,
+        double* gapOut = nullptr,
+        double* seg1StartOut = nullptr,
+        double* seg1EndOut = nullptr,
+        double* seg2StartOut = nullptr,
+        double* seg2EndOut = nullptr
     );
     bool scanClick(PlayLayer* layer, ClickJob& job);
     bool scanDynamicClick(PlayLayer* layer, ClickJob& job);

@@ -62,6 +62,9 @@ matjson::Value resultsObject(Controller const& controller) {
             {"suggestedWindow", r.suggestedWindow},
             {"alignIndependent", r.alignIndependent},
             {"disconnected", r.disconnected},
+            {"splitGap", r.splitGap},
+            {"seg1Start", r.seg1Start}, {"seg1End", r.seg1End},
+            {"seg2Start", r.seg2Start}, {"seg2End", r.seg2End},
             {"alignPrevPress", r.alignPrevPress},
             {"alignPrevRelease", r.alignPrevRelease},
             {"alignBestDelta", r.alignBestDelta},
@@ -161,6 +164,11 @@ WindowResult parseResult(matjson::Value const& item) {
     if (item.contains("suggestedWindow")) r.suggestedWindow = item["suggestedWindow"].asDouble().unwrapOr(0.0);
     if (item.contains("alignIndependent")) r.alignIndependent = item["alignIndependent"].asBool().unwrapOr(false);
     if (item.contains("disconnected")) r.disconnected = item["disconnected"].asBool().unwrapOr(false);
+    if (item.contains("splitGap")) r.splitGap = item["splitGap"].asDouble().unwrapOr(0.0);
+    if (item.contains("seg1Start")) r.seg1Start = item["seg1Start"].asDouble().unwrapOr(0.0);
+    if (item.contains("seg1End")) r.seg1End = item["seg1End"].asDouble().unwrapOr(0.0);
+    if (item.contains("seg2Start")) r.seg2Start = item["seg2Start"].asDouble().unwrapOr(0.0);
+    if (item.contains("seg2End")) r.seg2End = item["seg2End"].asDouble().unwrapOr(0.0);
     if (item.contains("alignPrevPress")) r.alignPrevPress = item["alignPrevPress"].asInt().unwrapOr(-1);
     if (item.contains("alignPrevRelease")) r.alignPrevRelease = item["alignPrevRelease"].asInt().unwrapOr(-1);
     if (item.contains("alignBestDelta")) r.alignBestDelta = item["alignBestDelta"].asInt().unwrapOr(0);
