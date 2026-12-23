@@ -612,6 +612,7 @@ bool loadFile(std::filesystem::path const& path, std::string* error) {
                     if (item.contains("frame")) frameVal = item["frame"].asDouble().unwrapOr(0.0);
                     else if (item.contains("f")) frameVal = item["f"].asDouble().unwrapOr(0.0);
                     else if (item.contains("timePosition")) frameVal = item["timePosition"].asDouble().unwrapOr(0.0);
+                    else continue;
                     if (nanDL) {
                         double fw = item.contains("frameWindow") ? item["frameWindow"].asDouble().unwrapOr(1.0) : 1.0;
                         bool p2 = item.contains("isPlayer2") ? item["isPlayer2"].asBool().unwrapOr(false) : false;
@@ -829,39 +830,41 @@ bool loadLatest(std::string* error) {
         std::transform(e.begin(), e.end(), e.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
         return e;
     };
-    // 1) Pathfinder latest.gdr2 if it matches this level (or no level info available).
-    for (auto const& p : files) {
-        auto ps = p.string();
-        if (p.filename().string() == "latest.gdr2" &&
-            (ps.find("pathfinder") != std::string::npos || ps.find("camila314") != std::string::npos)) {
-            if (curLevel == nullptr || gdr2LevelMatches(p, curLevel, true)) {
-                if (loadFile(p, error)) return true;
-            }
-        }
-    }
-    // 2) Any other gdr2 matching this level (game/macros, Eclipse, imports, etc).
-    // Pathfinder-generated gdr2 has empty levelInfo, so fall back to filename.
-    for (auto const& p : files) {
-        if (lowExt2(p) == ".gdr2" && p.filename().string() != "latest.gdr2") {
-            bool ok = curLevel == nullptr || gdr2LevelMatches(p, curLevel, false);
-            if (!ok && curLevel && !curLevel->m_levelName.empty()) {
-                std::string stem = p.stem().string();
-                std::string want = curLevel->m_levelName;
-                auto low = [](std::string& x){ std::transform(x.begin(), x.end(), x.begin(), [](unsigned char c){ return static_cast<char>(std::tolower(c)); }); };
-                low(stem); low(want);
-                ok = stem.find(want) != std::string::npos || want.find(stem) != std::string::npos;
-            }
-            if (ok) {
-                if (loadFile(p, error)) return true;
-            }
-        }
-    }
-    // 3) Our recorder/import macros. Prefer JSON whose saved "level" matches
-    // the current level when present; metadata-less imports are allowed.
+    auto lowStr = [](std::string x) {
+        std::transform(x.begin(), x.end(), x.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+        return x;
+    };
+    auto isPathfinderLatest = [&](std::filesystem::path const& p) {
+        if (p.filename().string() != "latest.gdr2") return false;
+        auto ps = lowStr(p.string());
+        return ps.find("pathfinder") != std::string::npos || ps.find("camila314") != std::string::npos;
+    };
     std::string wantName = curLevel ? curLevel->m_levelName : std::string();
+    auto stemMatchesLevel = [&](std::filesystem::path const& p) {
+        if (wantName.empty()) return true;
+        auto stem = lowStr(p.stem().string());
+        auto want = lowStr(wantName);
+        return stem.find(want) != std::string::npos || want.find(stem) != std::string::npos;
+    };
+    // 1) Pathfinder latest.gdr2 with exact level metadata match.
+    for (auto const& p : files) {
+        if (!isPathfinderLatest(p)) continue;
+        if (curLevel == nullptr || gdr2LevelMatches(p, curLevel, false)) {
+            if (loadFile(p, error)) return true;
+        }
+    }
+    // 2) Any other gdr2 with exact level metadata match (game/macros, Eclipse, imports).
+    for (auto const& p : files) {
+        if (lowExt2(p) != ".gdr2" || p.filename().string() == "latest.gdr2") continue;
+        bool ok = curLevel == nullptr || gdr2LevelMatches(p, curLevel, false) || stemMatchesLevel(p);
+        if (ok && loadFile(p, error)) return true;
+    }
+    // 3) Our recorder/import macros. Prefer imports JSON whose saved level matches;
+    // metadata-less imports allowed; never auto-pick normalized/derived files.
     for (auto const& p : files) {
         auto ps = p.string();
         if (lowExt2(p) != ".json" || ps.find("imports") == std::string::npos) continue;
+        if (p.filename().string() == "normalized_macro.json") continue;
         if (!wantName.empty()) {
             try {
                 std::ifstream f(p);
@@ -878,29 +881,28 @@ bool loadLatest(std::string* error) {
         }
         if (loadFile(p, error)) return true;
     }
-    // 4) Other text/binary formats only when filename clearly names this level
-    // (prevents auto-playing an unrelated macro and dying instantly).
-    if (!wantName.empty()) {
-        auto lowWant = wantName;
-        std::transform(lowWant.begin(), lowWant.end(), lowWant.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
-        for (auto const& p : files) {
-            auto e = lowExt2(p);
-            if (e == ".gdr2" || e == ".json") continue;
-            std::string stem = p.stem().string();
-            std::transform(stem.begin(), stem.end(), stem.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
-            if (stem.find(lowWant) == std::string::npos && lowWant.find(stem) == std::string::npos) continue;
-            if (e == ".gdr" || e == ".slc" || e == ".slc2" || e == ".slc3" || e == ".cml" || e == ".txt" || e == ".scbf1") {
-                if (loadFile(p, error)) return true;
-            }
-        }
-    }
-    // 5) Last-resort JSON import without metadata.
+    // 4) Pathfinder latest.gdr2 without level metadata is a fallback after exact matches.
     for (auto const& p : files) {
-        if (lowExt2(p) == ".json") {
+        if (!isPathfinderLatest(p)) continue;
+        if (loadFile(p, error)) return true;
+    }
+    // 5) Other formats only when filename names current level.
+    for (auto const& p : files) {
+        auto e = lowExt2(p);
+        if (e == ".gdr2" || e == ".json") continue;
+        if (!stemMatchesLevel(p)) continue;
+        if (e == ".gdr" || e == ".slc" || e == ".slc2" || e == ".slc3" || e == ".cml" || e == ".txt" || e == ".scbf1") {
             if (loadFile(p, error)) return true;
         }
     }
-    if (error) *error = "No valid macro found";
+    // 6) Last-resort metadata-less imports JSON only (never arbitrary Download JSON).
+    for (auto const& p : files) {
+        if (lowExt2(p) != ".json") continue;
+        if (p.string().find("imports") == std::string::npos) continue;
+        if (p.filename().string() == "normalized_macro.json") continue;
+        if (loadFile(p, error)) return true;
+    }
+    if (error) *error = "No macro matches this level";
     return false;
 }
 
@@ -936,6 +938,7 @@ void start() {
     g_state.index = 0;
     g_state.lastFrame = -1;
     g_state.playing = true;
+    frame_windows::Controller::get().prepareMacroPlayback(pl);
 
     auto* scene = CCDirector::get()->getRunningScene();
     if (scene) {

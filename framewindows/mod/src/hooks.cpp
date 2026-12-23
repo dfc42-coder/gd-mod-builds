@@ -659,6 +659,7 @@ class $modify(FrameWindowsBaseGameLayer, GJBaseGameLayer) {
 class $modify(FrameWindowsPlayLayer, PlayLayer) {
     struct Fields {
         bool autoMacroTried = false;
+        int autoMacroAttempts = 0;
     };
     static void onModify(auto& self) {
         (void)self.setHookPriorityPre("PlayLayer::destroyPlayer", Priority::First);
@@ -698,18 +699,24 @@ class $modify(FrameWindowsPlayLayer, PlayLayer) {
 
     void autoStartMacro(float) {
         if (m_fields->autoMacroTried) return;
-        m_fields->autoMacroTried = true;
         if (this != PlayLayer::get()) return;
         if (!Mod::get()->getSettingValue<bool>("auto-macro")) return;
-        if (!MacroPlayback::playing()) {
-            Notification::create("Detecting macro for this level...", NotificationIcon::Info, 1.2f)->show();
-            std::string err;
-            if (!MacroPlayback::loadLatest(&err)) {
+        if (MacroRecorder::recording()) return;
+        if (MacroPlayback::playing()) { m_fields->autoMacroTried = true; return; }
+        Notification::create("Detecting macro for this level...", NotificationIcon::Info, 1.2f)->show();
+        std::string err;
+        if (!MacroPlayback::loadLatest(&err)) {
+            ++m_fields->autoMacroAttempts;
+            if (m_fields->autoMacroAttempts < 3) {
+                this->scheduleOnce(schedule_selector(FrameWindowsPlayLayer::autoStartMacro), 1.0f);
+            } else {
+                m_fields->autoMacroTried = true;
                 Notification::create("Auto macro: " + err, NotificationIcon::Warning, 2.5f)->show();
-                return;
             }
-            MacroPlayback::start();
+            return;
         }
+        m_fields->autoMacroTried = true;
+        MacroPlayback::start();
     }
 
     void addObject(GameObject* obj) {

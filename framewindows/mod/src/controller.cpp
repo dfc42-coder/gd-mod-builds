@@ -197,6 +197,24 @@ bool Controller::allowMacroPlayback(PlayLayer* layer) const {
            !m_attemptDone && !m_levelDone && m_started;
 }
 
+void Controller::prepareMacroPlayback(PlayLayer* layer) {
+    if (!layer) return;
+    if (m_level != layer) {
+        resetAll();
+        m_level = layer;
+    }
+    m_phase = Phase::Recording;
+    m_attemptDone = false;
+    m_levelDone = false;
+    m_alrDied = false;
+    m_scanning = false;
+    m_probing = false;
+    m_batching = false;
+    m_replayingInput = false;
+    m_macroPlayingInput = false;
+    m_platformer = layer->m_level && layer->m_level->isPlatformer();
+}
+
 bool Controller::skipGhosts(PlayerObject* player) const {
     if (!player || !m_level) return false;
     if (!m_levelDone && !m_blockRestarts) return false;
@@ -861,6 +879,15 @@ void Controller::afterTick(PlayLayer* layer) {
         return;
     }
 
+    if (m_phase == Phase::Recording && !m_started &&
+        layer->m_player1 && layer->isGameplayActive()) {
+        m_started = true;
+        startClock(layer);
+    }
+    if (m_phase == Phase::Recording && m_started && !m_attemptDone && !m_probeLayer) {
+        setupProbe(layer);
+    }
+
     if (m_platformer) return;
 
     moveRings(layer);
@@ -874,16 +901,6 @@ void Controller::afterTick(PlayLayer* layer) {
         m_playTag->setVisible(showTag);
     }
     if (!m_hud && countersOn()) buildHUD();
-
-    if (m_phase == Phase::Recording && !m_started &&
-        layer->m_player1 && layer->isGameplayActive()) {
-        m_started = true;
-        startClock(layer);
-    }
-
-    if (m_phase == Phase::Recording && m_started && !m_attemptDone && !m_probeLayer) {
-        setupProbe(layer);
-    }
 
     if (m_phase == Phase::Restarting && m_restartDelay > 0) {
         --m_restartDelay;

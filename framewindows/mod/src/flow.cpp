@@ -163,6 +163,7 @@ void Controller::resetAll() {
     dropSandbox(m_level);
     dropProbe();
     m_level = nullptr;
+    m_loadedSession = false;
     m_phase = Phase::Idle;
     m_queuedPhase = Phase::Idle;
     m_events.clear();
@@ -199,6 +200,10 @@ void Controller::resetAll() {
     m_attemptDone = false;
     m_alrDied = false;
     m_clockReady = false;
+    m_jumped = false;
+    m_sourceOverride = -1;
+    m_scanNextInputFrame = -1;
+    m_fracShift = 0.0;
     m_firstPressed = false;
     m_replayStarted = false;
     m_loadQueued = false;

@@ -1,3 +1,4 @@
-# 3.29.0
-- Fixed Pathfinder latest.gdr2 never matching: Pathfinder exports gdr2 with empty levelInfo, so Pathfinder latest.gdr2 is now accepted regardless of missing level metadata; other gdr2 with missing metadata may still match by filename. Added scan of /storage/emulated/0/Geometry Dash Pathfinder Files.
-- Includes v3.28 strict auto-play detection, v3.27 fixes, v3.26 recording-across-death, v3.25 reviewer fixes, etc.
+# 3.30.0
+- Auto-play: case-insensitive Pathfinder path detection (Geometry Dash Pathfinder Files), exact level matches first then metadata-less latest.gdr2 fallback, excludes normalized_macro.json/Root Download JSON auto-load, validates JSON frames, autoStart skips active recording and retries detection up to 3x before warning.
+- Playback robustness: prepareMacroPlayback forces Recording phase/state so playback works after Finished/Idle, platformer startup/clock before afterTick guard, resetAll clears loadedSession/replay state.
+- Includes v3.29 Pathfinder latest fix, v3.28 strict detection, v3.26 recording-across-death, v3.25 reviewer fixes.
