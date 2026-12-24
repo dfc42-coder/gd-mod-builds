@@ -105,7 +105,7 @@ Level::Level(std::string const& lvlString) {
 	// Collect movable objects by section/index (copy-safe, no dangling pointers).
 	for (size_t si = 0; si < sections.size(); ++si) {
 		for (size_t oi = 0; oi < sections[si].size(); ++oi) {
-			if (!sections[si][oi]->groups.empty()) movableIndices.push_back({si, oi});
+			if (sections[si][oi]->groupCount > 0) movableIndices.push_back({si, oi});
 		}
 	}
 
@@ -151,7 +151,8 @@ void Level::updateMovingObjects(int frameIndex) {
 		for (auto const& a : active) {
 			auto const& t = moveTriggers[a.idx];
 			bool match = false;
-			for (int g : (oc)->groups) if (g == t.targetGroup) { match = true; break; }
+			for (uint8_t gi = 0; gi < (oc)->groupCount; ++gi)
+				if ((oc)->groups[gi] == t.targetGroup) { match = true; break; }
 			if (!match) continue;
 			total.x += t.dx * a.scale;
 			total.y += t.dy * a.scale;

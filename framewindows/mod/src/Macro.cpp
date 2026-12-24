@@ -597,7 +597,13 @@ std::vector<std::filesystem::path> findMacroFiles() {
 
 bool loadFile(std::filesystem::path const& path, std::string* error) {
     try {
+        auto oldFixes = g_state.frameFixes;
         g_state.frameFixes.clear();
+        auto fail = [&](char const* msg) {
+            g_state.frameFixes = std::move(oldFixes);
+            if (error) *error = msg;
+            return false;
+        };
         g_state.frameFixIndex = 0;
         std::vector<MacroInput> inputs;
         auto ext = lowerExt(path);
@@ -605,15 +611,15 @@ bool loadFile(std::filesystem::path const& path, std::string* error) {
 
         if (ext == ".txt") {
             if (!parseText(path, inputs)) {
-                if (error) *error = "No valid inputs in txt";
+                g_state.frameFixes = oldFixes; if (error) *error = "No valid inputs in txt";
                 return false;
             }
         } else if (ext == ".json") {
             std::ifstream f(path);
-            if (!f) { if (error) *error = "Cannot open json"; return false; }
+            if (!f) { g_state.frameFixes = oldFixes; if (error) *error = "Cannot open json"; return false; }
             std::stringstream buf; buf << f.rdbuf();
             auto parsed = matjson::parse(buf.str());
-            if (parsed.isErr()) { if (error) *error = "Invalid json"; return false; }
+            if (parsed.isErr()) { g_state.frameFixes = oldFixes; if (error) *error = "Invalid json"; return false; }
             auto root = parsed.unwrap();
             double fps = 240.0;
             if (root.contains("settings") && root["settings"].isObject()) {
@@ -673,7 +679,7 @@ bool loadFile(std::filesystem::path const& path, std::string* error) {
                 parsedAny = true;
                 format = "nandl-json";
             }
-            if (!parsedAny) { if (error) *error = "JSON has no inputs/frameWindows array"; return false; }
+            if (!parsedAny) { g_state.frameFixes = oldFixes; if (error) *error = "JSON has no inputs/frameWindows array"; return false; }
             if (root.isObject() && root.contains("frameFixes") && root["frameFixes"].isArray()) {
                 for (auto const& item : root["frameFixes"].asArray().unwrap()) {
                     if (!item.isObject()) continue;
@@ -694,14 +700,14 @@ bool loadFile(std::filesystem::path const& path, std::string* error) {
         } else if (ext == ".cml") {
             double fps = 240.0;
             if (!parseCml(path, inputs, fps)) {
-                if (error) *error = "Failed to parse .cml";
+                g_state.frameFixes = oldFixes; if (error) *error = "Failed to parse .cml";
                 return false;
             }
         } else if (ext == ".slc" || ext == ".slc2" || ext == ".slc3") {
             std::ifstream file(path.string(), std::ios::binary);
-            if (!file) { if (error) *error = "Cannot open .slc"; return false; }
+            if (!file) { g_state.frameFixes = oldFixes; if (error) *error = "Cannot open .slc"; return false; }
             auto readRes = slc::Replay<>::read(file);
-            if (!readRes) { if (error) *error = "Failed to parse .slc"; return false; }
+            if (!readRes) { g_state.frameFixes = oldFixes; if (error) *error = "Failed to parse .slc"; return false; }
             auto replay = readRes.value();
             double fps = replay.m_meta.m_tps > 0 ? static_cast<double>(replay.m_meta.m_tps) : 240.0;
             for (const auto& atomVariant : replay.m_atoms.m_atoms) {
@@ -716,7 +722,7 @@ bool loadFile(std::filesystem::path const& path, std::string* error) {
             normalizeInputs(inputs);
         } else if (ext == ".gdr2") {
             auto res = MyReplay::importData(path.string());
-            if (res.isErr()) { if (error) *error = "Failed to parse gdr2"; return false; }
+            if (res.isErr()) { g_state.frameFixes = oldFixes; if (error) *error = "Failed to parse gdr2"; return false; }
             auto& rep = res.unwrap();
             double fps = rep.framerate > 0.f ? rep.framerate : 240.0;
             for (auto const& in : rep.inputs) {
@@ -737,14 +743,14 @@ bool loadFile(std::filesystem::path const& path, std::string* error) {
             normalizeInputs(inputs);
         } else if (ext == ".gdr") {
             std::ifstream f(path.string(), std::ios::binary);
-            if (!f) { if (error) *error = "Cannot open .gdr"; return false; }
+            if (!f) { g_state.frameFixes = oldFixes; if (error) *error = "Cannot open .gdr"; return false; }
             f.seekg(0, std::ios::end);
             size_t size = static_cast<size_t>(f.tellg());
             f.seekg(0, std::ios::beg);
             std::vector<uint8_t> data(size);
             f.read(reinterpret_cast<char*>(data.data()), static_cast<std::streamsize>(size));
             auto convertRes = gdr::convert<MyReplay, gdr::Input<>>(std::span<uint8_t>(data));
-            if (convertRes.isErr()) { if (error) *error = "Failed to convert legacy .gdr"; return false; }
+            if (convertRes.isErr()) { g_state.frameFixes = oldFixes; if (error) *error = "Failed to convert legacy .gdr"; return false; }
             auto rep = convertRes.unwrap();
             double fps = rep.framerate > 0.f ? rep.framerate : 240.0;
             for (auto const& in : rep.inputs) {
@@ -753,17 +759,17 @@ bool loadFile(std::filesystem::path const& path, std::string* error) {
             normalizeInputs(inputs);
         } else if (ext == ".wav") {
             if (!parseWav(path, inputs)) {
-                if (error) *error = "No clicks found in wav";
+                g_state.frameFixes = oldFixes; if (error) *error = "No clicks found in wav";
                 return false;
             }
         } else {
             // Best-effort sniff for other text/JSON macro formats supported by
             // other counters (.ttr/.ttr2/.ttr3/.echo/.xd/.scbf1/.flt/.ast...).
             std::ifstream bf(path, std::ios::binary);
-            if (!bf) { if (error) *error = "Cannot open macro"; return false; }
+            if (!bf) { g_state.frameFixes = oldFixes; if (error) *error = "Cannot open macro"; return false; }
             std::stringstream buf; buf << bf.rdbuf();
             std::string content = buf.str();
-            if (content.empty()) { if (error) *error = "Macro is empty"; return false; }
+            if (content.empty()) { g_state.frameFixes = oldFixes; if (error) *error = "Macro is empty"; return false; }
             bool looksJson = false;
             for (unsigned char c : content) {
                 if (c == ' ' || c == '\n' || c == '\r' || c == '\t') continue;
@@ -807,14 +813,14 @@ bool loadFile(std::filesystem::path const& path, std::string* error) {
             }
             if (inputs.empty()) {
                 if (!parseText(path, inputs)) {
-                    if (error) *error = "Unsupported macro format"; return false;
+                    g_state.frameFixes = oldFixes; if (error) *error = "Unsupported macro format"; return false;
                 }
             }
             format = ext.empty() ? "text" : ext.substr(1);
         }
 
         if (inputs.empty()) {
-            if (error) *error = "Macro is empty";
+            g_state.frameFixes = oldFixes; if (error) *error = "Macro is empty";
             return false;
         }
         g_state.inputs = std::move(inputs);
@@ -831,7 +837,7 @@ bool loadFile(std::filesystem::path const& path, std::string* error) {
             NotificationIcon::Success, 2.0f)->show();
         return true;
     } catch (std::exception const& e) {
-        if (error) *error = e.what();
+        g_state.frameFixes = oldFixes; if (error) *error = e.what();
         return false;
     }
 }

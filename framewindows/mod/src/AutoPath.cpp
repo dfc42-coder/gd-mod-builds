@@ -29,7 +29,11 @@ struct RouteResult {
     std::vector<std::pair<int, bool>> events;
 };
 
-int tryInputs(L2& lvl, std::set<uint16_t> inputs) {
+static void rebindLevel(L2& snapshot) {
+    for (auto& st : snapshot.gameStates) st.level = &snapshot;
+}
+
+int tryInputs(L2& lvl, std::set<int> inputs) {
     auto frame = lvl.currentFrame();
     auto pressBefore = lvl.press;
     while (!inputs.empty() && !lvl.gameStates.back().dead) {
@@ -114,6 +118,7 @@ RouteResult findRoute(std::string const& lvlString) {
     std::uniform_int_distribution<int> dist(0, 999);
     int trueBest = 0, fail = 1, numAway = 1000;
     L2 lvlBest = lvl;
+    rebindLevel(lvlBest);
     int outerIterations = 0;
     auto const deadline = std::chrono::steady_clock::now() + std::chrono::seconds(35);
     while (!lvl.gameStates.empty() && lvl.gameStates.back().pos.x < lvl.length) {
@@ -126,11 +131,11 @@ RouteResult findRoute(std::string const& lvlString) {
         const int horizon = wave ? 180 : 999;
         const int toggleCount = wave ? 34 : 30;
         const int attempts = wave ? 420 : 300;
-        std::set<uint16_t> bestInputs;
+        std::set<int> bestInputs;
         int bestFrame = frame;
         for (int i = 0; i < attempts; ++i) {
             if (g_stop.load() || (i % 20 == 0 && std::chrono::steady_clock::now() > deadline)) break;
-            std::set<uint16_t> inputs;
+            std::set<int> inputs;
             for (int j = 0; j < toggleCount; ++j) inputs.insert(frame + (dist(rng) % (horizon + 1)));
             int nf = tryInputs(lvl, inputs);
             if (nf > bestFrame) {
@@ -150,7 +155,8 @@ RouteResult findRoute(std::string const& lvlString) {
                 fail += 50;
             }
         } else {
-            for (int i = frame; i < bestFrame - (bestFrame - frame) / 1.5; ++i) {
+            const int commitEnd = frame + (bestFrame - frame) / 3;
+            for (int i = frame; i < commitEnd; ++i) {
                 if (bestInputs.contains(i)) lvl.press = !lvl.press;
                 lvl.runFrame(lvl.press);
             }
@@ -160,11 +166,16 @@ RouteResult findRoute(std::string const& lvlString) {
             fail = 0;
             numAway = 1000;
         }
-        if (lvl.currentFrame() > lvlBest.currentFrame()) lvlBest = lvl;
+        if (lvl.currentFrame() > lvlBest.currentFrame()) {
+            lvlBest = lvl;
+            rebindLevel(lvlBest);
+        }
     }
     out.ok = lvlBest.latestState().pos.x >= lvlBest.length && !lvlBest.latestState().dead;
-    for (auto& st : lvlBest.gameStates) {
-        if (st.frame > 1 && st.button != st.prevPlayer().button) {
+    for (std::size_t i = 1; i < lvlBest.gameStates.size(); ++i) {
+        auto const& st = lvlBest.gameStates[i];
+        auto const& prev = lvlBest.gameStates[i - 1];
+        if (st.frame > 1 && st.button != prev.button) {
             out.events.push_back({static_cast<int>(st.frame), st.button});
         }
     }

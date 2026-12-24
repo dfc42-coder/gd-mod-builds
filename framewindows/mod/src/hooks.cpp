@@ -239,7 +239,6 @@ class $modify(FrameWindowsPauseLayer, PauseLayer) {
     }
 
     void onQuit(CCObject* sender) {
-        frame_windows::Controller::get().pauseEnd(PlayLayer::get());
         PauseLayer::onQuit(sender);
     }
 
@@ -873,6 +872,8 @@ class $modify(FrameWindowsPlayLayer, PlayLayer) {
         frame_windows::Controller::get().onExit(this);
         PlayLayer::onExit();
     }
+};
+
 class $modify(FrameWindowsLevelInfoLayer, LevelInfoLayer) {
     bool init(GJGameLevel* level, bool challenge) {
         if (!LevelInfoLayer::init(level, challenge)) return false;
@@ -895,6 +896,4 @@ class $modify(FrameWindowsLevelInfoLayer, LevelInfoLayer) {
         Mod::get()->setSettingValue<bool>("layout-mode", on);
         Notification::create(on ? "Layout Mode ON" : "Layout Mode OFF", NotificationIcon::Info, 1.5f)->show();
     }
-};
-
 };

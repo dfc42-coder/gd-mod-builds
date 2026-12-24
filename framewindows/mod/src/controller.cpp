@@ -1043,7 +1043,7 @@ void Controller::pauseStart(PlayLayer* layer) {
 
 void Controller::pauseEnd(PlayLayer* layer) {
     if (!layer || layer == m_level) m_paused = false;
-    if (m_level) {
+    if (m_level && (!layer || layer == m_level)) {
         if (m_hud && m_hud->getParent() != m_level) {
             m_hud->retain();
             m_hud->removeFromParentAndCleanup(false);

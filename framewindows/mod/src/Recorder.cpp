@@ -103,6 +103,7 @@ void onPracticeReset(int frame) {
 void onFullRestart() {
     if (!g_recording) return;
     g_inputs.clear();
+    g_fixes.clear();
 }
 bool recording() { return g_recording; }
 bool hasRecording() { return !g_inputs.empty(); }

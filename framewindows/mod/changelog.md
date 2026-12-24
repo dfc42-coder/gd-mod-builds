@@ -1,3 +1,2 @@
-# 3.69.0
-- Fixed page navigation count: kPageCount was 13 even though pages 14-18 (Window Analysis, More NaN Settings, Analysis Tools, Extra Scanner Settings, Buffer Settings) exist; restored 19 pages so all old NaN pages are reachable and dots reflect all pages.
-- Includes v3.68 timestamped recording files, wave AutoPath + useless click-set route simplification, pause scheduler/state fixes, neutral dark gray xDBot UI and Load Macro cleanup.
+# 3.70.0
+- Gemini audit fixes: closed FrameWindowsPlayLayer class before LevelInfoLayer hook; gd-sim Object groups now fixed std::array (trivially copyable, no use-after-free) and ObjectContainer alignas; AutoPath snapshot Player::level rebinding, int toggle frames, integer commit boundary, indexed event extraction; Disconnected marker label tag 77 so `~ ^ +` suffixes appear; Recorder clears frame fixes on full restart; Macro loadFile preserves prior frameFixes on failed load; pauseEnd guard; onQuit no premature pauseEnd; disconnected split picks two widest runs correctly.

@@ -184,15 +184,13 @@ Object::Object(Vec2D s, std::unordered_map<int, std::string>&& fields) {
 
 	// No-touch / passable blocks and decorations must not collide.
 	noTouch = fields[121] == "1" || fields[134] == "1";
-	groups = parseGroups(fields[33]);
-	for (int g : parseGroups(fields[57])) {
-		if (std::find(groups.begin(), groups.end(), g) == groups.end()) groups.push_back(g);
-	}
+	for (int g : parseGroups(fields[33])) addGroup(g);
+	for (int g : parseGroups(fields[57])) addGroup(g);
 	// Some older level strings store groups as key 57 with dot list only;
 	// also accept 33 as single group.
-	if (groups.empty() && !fields[33].empty()) {
+	if (groupCount == 0 && !fields[33].empty()) {
 		int g = atoi(fields[33].c_str());
-		if (g > 0) groups.push_back(g);
+		if (g > 0) addGroup(g);
 	}
 
 	float scale = stod_def(fields[32], 1);

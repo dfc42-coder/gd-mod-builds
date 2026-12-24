@@ -474,6 +474,7 @@ cocos2d::CCNode* Controller::newRing(double windowFrames) {
         label->setScale(.50f);
         label->setColor(color);
         label->setOpacity(255);
+        label->setTag(77);
         marker->addChild(label, 1);
     }
     return marker;

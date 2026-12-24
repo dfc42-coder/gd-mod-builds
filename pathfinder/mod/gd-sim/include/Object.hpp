@@ -3,6 +3,8 @@
 #include <unordered_map>
 #include <cstring>
 #include <optional>
+#include <array>
+#include <cstdint>
 
 struct ObjectContainer;
 struct Player;
@@ -19,8 +21,19 @@ struct Object : public Entity {
 
     Vec2D basePos;
     Vec2D offset;
-    std::vector<int> groups;
+    std::array<int, 16> groups{};
+    uint8_t groupCount = 0;
     bool noTouch = false;
+
+    bool hasGroup(int g) const {
+        for (uint8_t i = 0; i < groupCount; ++i) if (groups[i] == g) return true;
+        return false;
+    }
+    bool addGroup(int g) {
+        if (g <= 0 || hasGroup(g)) return false;
+        if (groupCount < groups.size()) { groups[groupCount++] = g; return true; }
+        return false;
+    }
 
     Object() = default;
     Object(Vec2D size, std::unordered_map<int, std::string>&& fields);
@@ -45,7 +58,7 @@ struct Object : public Entity {
  * it also allows for better CPU caching since all Object classes are stored contiguously in memory.
  */
 struct ObjectContainer {
-    char buffer[sizeof(Object) + 0x8] = {0};
+    alignas(Object) char buffer[sizeof(Object) + 0x10] = {0};
 
     ObjectContainer(ObjectContainer& cont) { memcpy(buffer, cont.buffer, sizeof(buffer)); }
     ObjectContainer(ObjectContainer const& cont) { memcpy(buffer, cont.buffer, sizeof(buffer)); }

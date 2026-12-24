@@ -1071,9 +1071,13 @@ void Controller::scanRoute(
             for (auto const& r : runs) if (r.second - r.first + 1 >= 1) substantial.push_back(r);
             if (substantial.size() >= 2) {
                 int best1 = 0, best2 = 1;
-                for (int i = 0; i < static_cast<int>(substantial.size()); ++i) {
+                int w1 = substantial[0].second - substantial[0].first + 1;
+                int w2 = substantial[1].second - substantial[1].first + 1;
+                if (w2 > w1) { std::swap(best1, best2); std::swap(w1, w2); }
+                for (int i = 2; i < static_cast<int>(substantial.size()); ++i) {
                     int w = substantial[i].second - substantial[i].first + 1;
-                    if (i != best1 && w > substantial[best2].second - substantial[best2].first + 1) best2 = i;
+                    if (w > w1) { best2 = best1; w2 = w1; best1 = i; w1 = w; }
+                    else if (w > w2) { best2 = i; w2 = w; }
                 }
                 if (substantial[best2].first < substantial[best1].first) std::swap(best1, best2);
                 *disconnectedOut = true;
