@@ -5,6 +5,8 @@
 #include <fstream>
 #include <algorithm>
 #include <filesystem>
+#include <ctime>
+#include <cctype>
 
 using namespace geode::prelude;
 
@@ -139,7 +141,34 @@ std::string defaultPath() {
     auto dir = std::filesystem::path(Mod::get()->getSaveDir().string()) / "imports";
     std::error_code ec;
     std::filesystem::create_directories(dir, ec);
-    return (dir / "recorded_macro.json").string();
+    std::string levelPart = "level";
+    if (auto* pl = PlayLayer::get(); pl && pl->m_level && !pl->m_level->m_levelName.empty()) {
+        levelPart = pl->m_level->m_levelName;
+        std::string clean;
+        for (unsigned char c : levelPart) {
+            if (std::isalnum(c) || c == '-' || c == '_') clean.push_back(static_cast<char>(c));
+            else if (c == ' ') clean.push_back('_');
+        }
+        if (clean.empty()) clean = "level";
+        if (clean.size() > 40) clean.resize(40);
+        levelPart = clean;
+    }
+    std::time_t now = std::time(nullptr);
+    std::tm tmv{};
+#ifdef _WIN32
+    localtime_s(&tmv, &now);
+#else
+    localtime_r(&now, &tmv);
+#endif
+    char stamp[32];
+    std::strftime(stamp, sizeof(stamp), "%Y%m%d-%H%M%S", &tmv);
+    std::string base = fmt::format("recorded_{}_{}", levelPart, stamp);
+    auto path = dir / (base + ".json");
+    int suffix = 2;
+    while (std::filesystem::exists(path)) {
+        path = dir / (base + "_" + std::to_string(suffix++) + ".json");
+    }
+    return path.string();
 }
 
 bool save(std::filesystem::path const& path, std::string* error) {

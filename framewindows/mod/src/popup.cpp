@@ -118,7 +118,7 @@ protected:
             auto* bg = CCScale9Sprite::create("square02b_001.png");
             bg->setContentSize({386.f, 27.f});
             bg->setPosition({size.width / 2.f, y});
-            bg->setColor({38, 42, 58});
+            bg->setColor({44, 44, 44});
             bg->setOpacity(225);
             if (m_rowsNode) m_rowsNode->addChild(bg, 1);
             auto* lbl = CCLabelBMFont::create(name.c_str(), "bigFont.fnt");
@@ -574,7 +574,7 @@ protected:
     bool init() {
         if (!Popup::init(438.f, 247.f, "GJ_square02.png")) return false;
         this->setTitle("");
-        if (m_bgSprite) m_bgSprite->setColor({96, 101, 112});
+        if (m_bgSprite) m_bgSprite->setColor({76, 76, 76});
         m_inputs = MacroPlayback::inputsSnapshot();
         auto size = m_mainLayer->getContentSize();
 
@@ -2471,7 +2471,7 @@ protected:
 
     bool init() {
         if (!Popup::init(455.f, 271.f, "GJ_square02.png")) return false;
-        if (m_bgSprite) m_bgSprite->setColor({96, 101, 112});
+        if (m_bgSprite) m_bgSprite->setColor({76, 76, 76});
         this->setID("window-counter-popup"_spr);
         auto size = m_mainLayer->getContentSize();
         m_root = CCMenu::create();
@@ -2707,6 +2707,10 @@ protected:
 
         buildPage();
         updatePage();
+        if (m_recordToggle) m_recordToggle->toggle(MacroRecorder::recording());
+        if (m_playToggle) m_playToggle->toggle(MacroPlayback::playing());
+        if (m_previewToggle) m_previewToggle->toggle(frame_windows::Controller::get().previewMode());
+        updateMacroActionsLabel();
         return true;
     }
 
@@ -2726,8 +2730,6 @@ protected:
         Mod::get()->setSettingValue<bool>("ding-sounds", v);
     }
     void onMoreSettings(CCObject*) {
-        auto* pl = PlayLayer::get();
-        if (pl) frame_windows::Controller::get().pauseEnd(pl);
         geode::openSettingsPopup(Mod::get());
     }
     void onRecount(CCObject*) {

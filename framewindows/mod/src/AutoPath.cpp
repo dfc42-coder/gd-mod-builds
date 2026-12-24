@@ -48,6 +48,63 @@ int tryInputs(L2& lvl, std::set<uint16_t> inputs) {
     return final;
 }
 
+
+static bool routeStillWorks(std::string const& lvlString, std::vector<int> const& toggles) {
+    L2 lvl(lvlString);
+    lvl.press = false;
+    std::size_t idx = 0;
+    int guard = 0;
+    while (!lvl.gameStates.empty() && lvl.latestState().pos.x < lvl.length &&
+           !lvl.latestState().dead && guard++ < 200000) {
+        int f = lvl.currentFrame();
+        while (idx < toggles.size() && toggles[idx] <= f) {
+            if (toggles[idx] == f) lvl.press = !lvl.press;
+            ++idx;
+        }
+        lvl.runFrame(lvl.press);
+    }
+    return !lvl.gameStates.empty() && !lvl.latestState().dead &&
+           lvl.latestState().pos.x >= lvl.length;
+}
+
+static std::vector<std::pair<int, bool>> simplifyRoute(std::string const& lvlString,
+                                                       std::vector<std::pair<int, bool>> events) {
+    if (events.empty()) return events;
+    std::vector<int> toggles;
+    toggles.reserve(events.size());
+    for (auto const& ev : events) toggles.push_back(ev.first);
+    // Greedily drop useless click sets (two consecutive toggles = press+release)
+    // while verifying the simplified route still reaches the level end.
+    auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(10);
+    for (int pass = 0; pass < 4 && toggles.size() >= 2; ++pass) {
+        bool removedAny = false;
+        for (int i = static_cast<int>(toggles.size()) - 2; i >= 0; --i) {
+            if ((i % 8) == 0 && std::chrono::steady_clock::now() > deadline) break;
+            auto trial = toggles;
+            trial.erase(trial.begin() + i + 1);
+            trial.erase(trial.begin() + i);
+            if (routeStillWorks(lvlString, trial)) {
+                toggles.swap(trial);
+                removedAny = true;
+            }
+        }
+        if (!removedAny) break;
+    }
+    if (toggles.size() >= 1) {
+        auto trial = toggles; trial.pop_back();
+        if (routeStillWorks(lvlString, trial)) toggles.swap(trial);
+    }
+    std::vector<std::pair<int, bool>> out;
+    bool state = false;
+    for (int f : toggles) {
+        state = !state;
+        out.push_back({f, state});
+    }
+    auto G = toggles.size();
+    (void)G;
+    return out;
+}
+
 RouteResult findRoute(std::string const& lvlString) {
     RouteResult out;
     L2 lvl(lvlString);
@@ -58,22 +115,28 @@ RouteResult findRoute(std::string const& lvlString) {
     int trueBest = 0, fail = 1, numAway = 1000;
     L2 lvlBest = lvl;
     int outerIterations = 0;
-    auto const deadline = std::chrono::steady_clock::now() + std::chrono::seconds(20);
-    while (lvl.gameStates.back().pos.x < lvl.length) {
+    auto const deadline = std::chrono::steady_clock::now() + std::chrono::seconds(35);
+    while (!lvl.gameStates.empty() && lvl.gameStates.back().pos.x < lvl.length) {
         if (g_stop.load()) break;
-        if (++outerIterations > 5000 || std::chrono::steady_clock::now() > deadline) break;
+        if (++outerIterations > 6000 || std::chrono::steady_clock::now() > deadline) break;
         auto frame = lvl.currentFrame();
+        const bool wave = lvl.latestState().vehicle.type == VehicleType::Wave;
+        // Wave needs frequent direction changes in a short horizon; sparse random
+        // toggles over 1000 frames rarely survive corridors.
+        const int horizon = wave ? 180 : 999;
+        const int toggleCount = wave ? 34 : 30;
+        const int attempts = wave ? 420 : 300;
         std::set<uint16_t> bestInputs;
         int bestFrame = frame;
-        for (int i = 0; i < 300; ++i) {
+        for (int i = 0; i < attempts; ++i) {
             if (g_stop.load() || (i % 20 == 0 && std::chrono::steady_clock::now() > deadline)) break;
             std::set<uint16_t> inputs;
-            for (int j = 0; j < 30; ++j) inputs.insert(frame + dist(rng));
+            for (int j = 0; j < toggleCount; ++j) inputs.insert(frame + (dist(rng) % (horizon + 1)));
             int nf = tryInputs(lvl, inputs);
             if (nf > bestFrame) {
                 bestFrame = nf;
                 bestInputs = inputs;
-                if (bestFrame - frame > 500 && fail < 1000) break;
+                if (bestFrame - frame > (wave ? 80 : 500) && fail < 1000) break;
             }
         }
         if (bestFrame == frame) {
@@ -104,6 +167,9 @@ RouteResult findRoute(std::string const& lvlString) {
         if (st.frame > 1 && st.button != st.prevPlayer().button) {
             out.events.push_back({static_cast<int>(st.frame), st.button});
         }
+    }
+    if (out.ok && !out.events.empty()) {
+        out.events = simplifyRoute(lvlString, std::move(out.events));
     }
     return out;
 }

@@ -1060,7 +1060,7 @@ void Controller::pauseEnd(PlayLayer* layer) {
 }
 
 void Controller::afterUpdate(GJBaseGameLayer* base) {
-    if (!base || m_probing || m_batching || !m_level) return;
+    if (!base || m_paused || m_probing || m_batching || !m_level) return;
     if (static_cast<GJBaseGameLayer*>(m_level) != base) return;
     if (m_platformer || m_resetting ||
         m_phase != Phase::Recording || !m_started || m_attemptDone) return;

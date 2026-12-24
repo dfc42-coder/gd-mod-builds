@@ -1,2 +1,5 @@
-# 3.67.0
-- Fixed Load Macro UI: row backgrounds/labels now live in a dedicated rows node cleaned on every rebuild (no ghost/overlapping rows after search/delete/select), added page navigation with 1/N indicator for more than 7 macros, safe empty state, and texture fallbacks for folder/plus/page/checkbox/delete buttons so no invisible icon buttons remain. Includes v3.66 Layout Mode resetLevel crash fix, v3.65 old NaN setting wiring, v3.64 Normalize genuine click-set pruning.
+# 3.68.0
+- Recording now creates a new timestamped macro JSON + gdr2 per recording instead of overwriting recorded_macro.json; preserves previous recordings and shows the new path.
+- AutoPath wave support: denser click toggles over shorter horizon for wave, more search attempts, 35s deadline, safe empty guard; also post-route simplification removes useless click sets only when the simplified route still reaches the end (fixes fake/redundant orb clicks).
+- Pause fixes: reset scheduler delta on pause/resume, skip controller afterUpdate while paused, preserve menu state toggles when opening after pause, removed premature pauseEnd from More Settings.
+- xDBot UI background now neutral dark gray instead of blue-tinted; Load Macro rows neutral dark gray too. Includes Load Macro UI cleanup/paging/texture fallbacks and Layout Mode reset crash fix.

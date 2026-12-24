@@ -176,6 +176,7 @@ class $modify(FrameWindowsPauseLayer, PauseLayer) {
     void customSetup() {
         PauseLayer::customSetup();
         NodeIDs::provideFor(this);
+        resetSchedulerDelta();
         frame_windows::Controller::get().pauseStart(PlayLayer::get());
         addPauseSettingsButton();
     }
@@ -232,6 +233,7 @@ class $modify(FrameWindowsPauseLayer, PauseLayer) {
     }
 
     void onResume(CCObject* sender) {
+        resetSchedulerDelta();
         frame_windows::Controller::get().pauseEnd(PlayLayer::get());
         PauseLayer::onResume(sender);
     }
@@ -851,11 +853,13 @@ class $modify(FrameWindowsPlayLayer, PlayLayer) {
     }
 
     void pauseGame(bool unfocused) {
+        resetSchedulerDelta();
         frame_windows::Controller::get().pauseStart(this);
         PlayLayer::pauseGame(unfocused);
     }
 
     void resume() {
+        resetSchedulerDelta();
         frame_windows::Controller::get().pauseEnd(this);
         PlayLayer::resume();
     }
