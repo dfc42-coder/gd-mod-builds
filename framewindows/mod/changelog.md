@@ -1,2 +1,2 @@
-# 3.65.0
-- Completed old NaN setting wiring: CONV WINDOW now sets the click frame-match tolerance during normalize/auto-align; BUFFER RADIUS and BUFFER SPEED now influence Window Analysis candidate count and search update rate; FRAME CAP now properly caps frame window max when set above 1. Includes v3.64 whole-pair useless input pruning in Normalize Macro, v3.63 wired scanner settings/menu pages, v3.60 layout skeleton + Layout button, v3.59 disconnected window split detection.
+# 3.66.0
+- Fixed resetLevel crash in TeleportPortalObject::setRotation caused by Layout Mode addObject skipping PlayLayer::addObject for decorations and mutating object color-channel internals; objects are now always registered with PlayLayer first and only visually hidden/flattened. Includes v3.65 completed NaN setting wiring, v3.64 whole-pair useless click pruning, v3.60 layout skeleton + Layout button, v3.59 disconnected window split detection.

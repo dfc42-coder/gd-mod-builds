@@ -744,15 +744,14 @@ class $modify(FrameWindowsPlayLayer, PlayLayer) {
             PlayLayer::addObject(obj);
             return;
         }
-        // Layout skeleton: hide decorations, flat gray gameplay objects.
+        // Layout skeleton: always let PlayLayer register the object first, then hide/flatten.
+        PlayLayer::addObject(obj);
         if (obj->m_isDecoration || obj->m_isDecoration2 ||
             obj->m_objectType == GameObjectType::Decoration || obj->m_objectID == 2065) {
-            obj->m_isHide = true;
             obj->setVisible(false);
             return;
         }
         frame_windows::Controller::get().applyLayoutObject(obj);
-        PlayLayer::addObject(obj);
     }
 
     void playGravityEffect(bool flip) override {

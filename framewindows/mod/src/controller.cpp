@@ -71,10 +71,6 @@ bool Controller::cbfPrecision() const {
 void Controller::applyLayoutObject(GameObject* obj) {
     if (!obj) return;
     obj->m_hasNoGlow = true;
-    obj->m_activeMainColorID = -1;
-    obj->m_activeDetailColorID = -1;
-    obj->m_baseUsesHSV = false;
-    obj->m_detailUsesHSV = false;
     // Hide non-gameplay decoration / art objects for a clean layout skeleton.
     bool deco = obj->m_isDecoration || obj->m_isDecoration2 ||
                 obj->m_objectType == GameObjectType::Decoration ||
