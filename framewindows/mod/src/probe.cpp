@@ -894,7 +894,7 @@ void Controller::scanRoute(
     int maxWindow = windowMax();
     try {
         int frameCap = static_cast<int>(Mod::get()->getSettingValue<int64_t>("nan-frame-cap"));
-        if (frameCap > 1) maxWindow = std::min(maxWindow, frameCap > 12 ? frameCap : maxWindow);
+        if (frameCap > 1) maxWindow = std::min(maxWindow, std::clamp(frameCap, 2, 60));
     } catch (...) {}
     m_fracShift = 0.0;
 

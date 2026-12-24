@@ -951,6 +951,11 @@ bool loadLatest(std::string* error) {
     return false;
 }
 
+static int alignMatchWindow() {
+    try { return std::clamp(static_cast<int>(Mod::get()->getSettingValue<int64_t>("nan-conv-window")), 1, 8); }
+    catch (...) { return 3; }
+}
+
 static int autoAlignMaxTries() {
     try {
         int depth = static_cast<int>(Mod::get()->getSettingValue<int64_t>("nan-seq-depth"));
@@ -1469,7 +1474,7 @@ void maybeAutoNormalize(std::vector<frame_windows::WindowResult> const& results)
         int delta = std::clamp(r.alignBestDelta, -1, 1);
         int wantPress = static_cast<int>(r.alignPrevPress) + 1 - frameOffset;
         int bestIdx = -1;
-        int bestDist = 3;
+        int bestDist = alignMatchWindow();
         for (std::size_t i = 0; i < inputs.size(); ++i) {
             if (!inputs[i].down || inputs[i].player2 != r.player2) continue;
             int d = std::abs(inputs[i].frame - wantPress);
@@ -1483,7 +1488,7 @@ void maybeAutoNormalize(std::vector<frame_windows::WindowResult> const& results)
         if (r.alignPrevRelease >= 0) {
             int wantRel = static_cast<int>(r.alignPrevRelease) + 1 - frameOffset;
             int relIdx = -1;
-            bestDist = 3;
+            bestDist = alignMatchWindow();
             for (std::size_t i = 0; i < inputs.size(); ++i) {
                 if (inputs[i].down || inputs[i].player2 != r.player2) continue;
                 int d = std::abs(inputs[i].frame - wantRel);
