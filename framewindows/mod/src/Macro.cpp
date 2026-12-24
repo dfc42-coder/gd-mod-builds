@@ -596,8 +596,8 @@ std::vector<std::filesystem::path> findMacroFiles() {
 }
 
 bool loadFile(std::filesystem::path const& path, std::string* error) {
+    auto oldFixes = g_state.frameFixes;
     try {
-        auto oldFixes = g_state.frameFixes;
         g_state.frameFixes.clear();
         auto fail = [&](char const* msg) {
             g_state.frameFixes = std::move(oldFixes);
