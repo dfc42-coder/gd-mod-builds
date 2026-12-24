@@ -1012,7 +1012,7 @@ protected:
     geode::TextInput* m_bitrateInput = nullptr;
     geode::TextInput* m_fpsInput = nullptr;
     geode::TextInput* m_codecInput = nullptr;
-    static constexpr int kPageCount = 13;
+    static constexpr int kPageCount = 19;
 
     static CCLabelBMFont* label(CCNode* parent, const char* text, const char* font, float scale, CCPoint pos, CCPoint anchor = {0.5f, 0.5f}, GLubyte opacity = 255) {
         auto* l = CCLabelBMFont::create(text, font);
