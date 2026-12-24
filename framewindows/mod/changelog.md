@@ -1,2 +1,2 @@
-# 3.62.0
-- Added old NaN menu pages from stream Y1xyBk9KC4U: Analysis Tools page (Save Analysis/Load Analysis/View Analysis/JSON to TXT); Scanner Settings page (NAN: CONV WINDOW, CONV CAP, FRAME CAP, SKIP BUFFER FINDING, 2 PLAYER MODE, SWIFT CHECKER); Buffer Settings page (NAN: TRIAL SPEED, BUFFER SPEED, BUFFER RADIUS, BUFFER DEPTH). Fixed compile scene setColor. Includes v3.61 layout button, v3.60 layout improvements, etc.
+# 3.63.0
+- Wired old NaN menu settings: SKIP BUFFER FINDING disables skip-useless/buffer probing; SWIFT CHECKER reduces validation repeats/retries; 2 PLAYER MODE gates P2 click scanning; MAX FRAME CAP limits window max; TRIAL SPEED controls Window Analysis update rate; BUFFER DEPTH/SEQ WITHIN influence task count; CONV CAP contributes auto-align retry depth. Includes v3.62 old menu pages, v3.61 Layout button, v3.60 layout skeleton, v3.59 disconnected windows.

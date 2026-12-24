@@ -952,8 +952,11 @@ bool loadLatest(std::string* error) {
 }
 
 static int autoAlignMaxTries() {
-    try { return std::clamp(static_cast<int>(Mod::get()->getSettingValue<int64_t>("nan-seq-depth")), 1, 8); }
-    catch (...) { return 3; }
+    try {
+        int depth = static_cast<int>(Mod::get()->getSettingValue<int64_t>("nan-seq-depth"));
+        int convCap = static_cast<int>(Mod::get()->getSettingValue<int64_t>("nan-conv-cap"));
+        return std::clamp(std::max(depth, convCap), 1, 8);
+    } catch (...) { return 3; }
 }
 
 static bool isAutoMacroFile() {

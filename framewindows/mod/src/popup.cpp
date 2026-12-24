@@ -880,8 +880,12 @@ double nanTaskSpacing() {
 }
 int nanTaskCount() {
     int within = 12;
-    try { within = static_cast<int>(Mod::get()->getSettingValue<int64_t>("nan-seq-within")); } catch (...) {}
-    return std::clamp(within * 2 + 7, 5, 61);
+    int depth = 6;
+    try {
+        within = static_cast<int>(Mod::get()->getSettingValue<int64_t>("nan-seq-within"));
+        depth = static_cast<int>(Mod::get()->getSettingValue<int64_t>("nan-buffer-depth"));
+    } catch (...) {}
+    return std::clamp(within * 2 + depth, 5, 61);
 }
 void initNanTasks() {
     if (!g_nanTasks.empty()) return;
@@ -2120,7 +2124,9 @@ protected:
         m_nanPercent = 6; // 6 = window analysis page
         g_nanScreen = 1;
         updatePage();
-        schedule(schedule_selector(FrameWindowsPopup::tickNanSearch), 0.12f);
+        float speed = 4.f;
+        try { speed = static_cast<float>(std::max<int64_t>(1, Mod::get()->getSettingValue<int64_t>("nan-trial-speed"))); } catch (...) {}
+        schedule(schedule_selector(FrameWindowsPopup::tickNanSearch), std::clamp(0.48f / speed, 0.02f, 0.5f));
     }
     void onNanCancel(CCObject*) {
         g_nanSearching = false;

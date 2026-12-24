@@ -891,15 +891,21 @@ void Controller::scanRoute(
     hitLimit = false;
     if (earlierOut) *earlierOut = 0.0;
     if (laterOut) *laterOut = 0.0;
-    const int maxWindow = windowMax();
+    int maxWindow = windowMax();
+    try {
+        int frameCap = static_cast<int>(Mod::get()->getSettingValue<int64_t>("nan-frame-cap"));
+        if (frameCap > 1) maxWindow = std::min(maxWindow, frameCap > 12 ? frameCap : maxWindow);
+    } catch (...) {}
     m_fracShift = 0.0;
 
     const bool usedCbf = cbfPrecision();
     const std::string acc = accuracyMode();
+    const bool swiftChecker = [] { try { return Mod::get()->getSettingValue<bool>("nan-swift-checker"); } catch (...) { return true; } }();
     const bool fastMode = acc == "Fast";
     const bool accurateMode = acc == "Accurate";
-    const int repeats = accurateMode ? 3 : (fastMode ? 1 : 2);
-    const int maxRetries = accurateMode ? 2 : (fastMode ? 0 : 1);
+    int repeats = accurateMode ? 3 : (fastMode ? 1 : 2);
+    int maxRetries = accurateMode ? 2 : (fastMode ? 0 : 1);
+    if (swiftChecker && !accurateMode) { repeats = 1; maxRetries = 0; }
     m_checkRepeats = repeats;
 
     auto checkAt = [&](bool earlier, int depth, double frac) -> bool {
@@ -1103,6 +1109,11 @@ bool Controller::scanClick(PlayLayer* layer, ClickJob& job) {
         !job.canScan || !job.activated) {
         return false;
     }
+    if (!job.player1) {
+        bool twoPlayer = false;
+        try { twoPlayer = Mod::get()->getSettingValue<bool>("nan-two-player-mode"); } catch (...) {}
+        if (!twoPlayer) { job.pressDone = true; job.releaseDone = true; return false; }
+    }
     if (m_dynamicLevel) {
         if (!m_dynamicWarned) {
             m_dynamicWarned = true;
@@ -1223,7 +1234,10 @@ bool Controller::scanClick(PlayLayer* layer, ClickJob& job) {
     const bool ignoreRelease = !canRelease || noReleaseWin(job);
 
     bool skipUseless = true;
-    try { skipUseless = Mod::get()->getSettingValue<bool>("skip-useless-clicks"); } catch (...) {}
+    try {
+        skipUseless = Mod::get()->getSettingValue<bool>("skip-useless-clicks");
+        if (Mod::get()->getSettingValue<bool>("nan-skip-buffer-finding")) skipUseless = false;
+    } catch (...) {}
     if (measurePress && !skipped && skipUseless && !baseline.died) {
         std::int64_t checkUntil = baseline.resolveFrame;
         if (m_scanNextInputFrame > 0) checkUntil = std::max(checkUntil, m_scanNextInputFrame);
