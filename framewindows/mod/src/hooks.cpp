@@ -838,6 +838,7 @@ class $modify(FrameWindowsPlayLayer, PlayLayer) {
         }
 
         controller.afterTick(this);
+        controller.updateTrajectory(this);
     }
 
     void levelComplete() {

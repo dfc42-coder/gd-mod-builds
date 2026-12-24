@@ -146,6 +146,8 @@ public:
     bool internalReset() const;
     void pauseStart(PlayLayer* layer);
     void pauseEnd(PlayLayer* layer);
+    void updateTrajectory(PlayLayer* layer);
+    void clearTrajectory();
 
     void saveHist(PlayLayer* layer, PlayerObject* player);
     void afterUpdate(GJBaseGameLayer* base);
@@ -381,6 +383,9 @@ private:
     RingObject* m_ring = nullptr;
     std::vector<GameObject*> m_portals;
     bool m_paused = false;
+    cocos2d::CCDrawNode* m_trajectory = nullptr;
+    std::vector<cocos2d::CCPoint> m_trajP1;
+    std::vector<cocos2d::CCPoint> m_trajP2;
     PlayLayer* m_level = nullptr;
     PlayLayer* m_sandbox = nullptr;
     GJGameLevel* m_boxLevel = nullptr;

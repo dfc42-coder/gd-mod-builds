@@ -1751,11 +1751,12 @@ protected:
         pageToggle("show-ms", "Show Milliseconds:", {19.f, 18.5f}, {175.f, 18.5f});
         pageToggle("show-hz", "Show Window Hz:", {19.f, -11.5f}, {175.f, -11.5f});
         pageToggle("alignment-scan", "Alignment Scan (slow):", {19.f, -40.5f}, {175.f, -40.5f});
-        pageButton("Preview", {25.f, -69.5f}, menu_selector(FrameWindowsPopup::onPreviewStart), 0.28f);
-        pageButton("Stop Prev", {75.f, -69.5f}, menu_selector(FrameWindowsPopup::onPreviewStop), 0.28f);
-        pageButton("Breakdown", {128.f, -69.5f}, menu_selector(FrameWindowsPopup::onExportBreakdown), 0.28f);
-        pageButton("SCBF Exp", {180.f, -69.5f}, menu_selector(FrameWindowsPopup::onExportScbf), 0.28f);
-        pageButton("SCBF Imp", {230.f, -69.5f}, menu_selector(FrameWindowsPopup::onImportScbf), 0.28f);
+        pageToggle("show-trajectory", "Show Trajectory:", {19.f, -69.5f}, {175.f, -69.5f});
+        pageButton("Preview", {25.f, -94.5f}, menu_selector(FrameWindowsPopup::onPreviewStart), 0.25f);
+        pageButton("Stop Prev", {74.f, -94.5f}, menu_selector(FrameWindowsPopup::onPreviewStop), 0.25f);
+        pageButton("Breakdown", {128.f, -94.5f}, menu_selector(FrameWindowsPopup::onExportBreakdown), 0.25f);
+        pageButton("SCBF Exp", {180.f, -94.5f}, menu_selector(FrameWindowsPopup::onExportScbf), 0.25f);
+        pageButton("SCBF Imp", {230.f, -94.5f}, menu_selector(FrameWindowsPopup::onImportScbf), 0.25f);
     }
 
     void closeAndResume() {

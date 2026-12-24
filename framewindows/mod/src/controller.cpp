@@ -887,6 +887,7 @@ void Controller::beforeReset(PlayLayer* layer) {
 
 void Controller::onReset(PlayLayer* layer, bool internal) {
     if (layer != m_level) return;
+    if (!internal) clearTrajectory();
 
     if (m_resetDepth > 0) --m_resetDepth;
     m_resetting = m_resetDepth > 0;
@@ -1019,6 +1020,53 @@ void Controller::onExit(PlayLayer* layer) {
 
 bool Controller::internalReset() const {
     return m_internalReset;
+}
+
+
+void Controller::clearTrajectory() {
+    m_trajP1.clear();
+    m_trajP2.clear();
+    if (m_trajectory) {
+        if (m_trajectory->getParent()) m_trajectory->removeFromParentAndCleanup(true);
+        m_trajectory = nullptr;
+    }
+}
+
+void Controller::updateTrajectory(PlayLayer* layer) {
+    if (!layer || layer != m_level) return;
+    bool on = false;
+    try { on = Mod::get()->getSettingValue<bool>("show-trajectory"); } catch (...) {}
+    if (!on || m_platformer || layer->m_isPaused) {
+        if (m_trajectory) m_trajectory->setVisible(false);
+        return;
+    }
+    if (!layer->m_objectLayer) return;
+    if (!m_trajectory || m_trajectory->getParent() != layer->m_objectLayer) {
+        if (m_trajectory && m_trajectory->getParent()) m_trajectory->removeFromParentAndCleanup(true);
+        m_trajectory = cocos2d::CCDrawNode::create();
+        if (!m_trajectory) return;
+        layer->m_objectLayer->addChild(m_trajectory, 999999);
+    }
+    m_trajectory->setVisible(true);
+    auto addPoint = [](PlayerObject* p, std::vector<cocos2d::CCPoint>& pts) {
+        if (!p) return;
+        auto pos = p->getPosition();
+        if (pts.empty()) { pts.push_back(pos); return; }
+        float dx = pos.x - pts.back().x;
+        float dy = pos.y - pts.back().y;
+        if (dx * dx + dy * dy > 4.f) pts.push_back(pos);
+        if (pts.size() > 1400) pts.erase(pts.begin(), pts.begin() + 300);
+    };
+    addPoint(layer->m_player1, m_trajP1);
+    addPoint(layer->m_player2, m_trajP2);
+    m_trajectory->clear();
+    auto drawPath = [&](std::vector<cocos2d::CCPoint> const& pts, cocos2d::ccColor4F col, float width) {
+        for (std::size_t i = 1; i < pts.size(); ++i) {
+            m_trajectory->drawSegment(pts[i - 1], pts[i], width, col);
+        }
+    };
+    drawPath(m_trajP2, {1.f, 0.82f, 0.18f, 0.85f}, 2.0f);
+    drawPath(m_trajP1, {0.35f, 0.9f, 1.f, 0.9f}, 2.0f);
 }
 
 void Controller::pauseStart(PlayLayer* layer) {

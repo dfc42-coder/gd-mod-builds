@@ -157,6 +157,7 @@ void Controller::resetAll() {
     clearPrecisionHUD();
     clearTimeline();
     clearIntroCard();
+    clearTrajectory();
     stopPreview();
     clearSnaps();
     m_clicks.clear();
