@@ -45,7 +45,17 @@ int tryInputs(L2& lvl, std::set<int> inputs, bool* aliveOut = nullptr) {
     }
     int final = lvl.currentFrame();
     bool alive = !lvl.latestState().dead;
-    if (aliveOut) *aliveOut = alive;
+    bool canReachNext = alive;
+    // Verify the state can survive to the next input/tick boundary, not just
+    // that the candidate's final click happened before death.
+    if (alive) {
+        for (int tail = 0; tail < 8 && !lvl.gameStates.empty() &&
+             lvl.latestState().pos.x < lvl.length; ++tail) {
+            lvl.runFrame(lvl.press, 1.0f / 240.0f);
+            if (lvl.latestState().dead) { canReachNext = false; break; }
+        }
+    }
+    if (aliveOut) *aliveOut = alive && canReachNext;
     float lastX = lvl.latestState().pos.x;
     float lastY = lvl.latestState().pos.y;
     lvl.rollback(frame);

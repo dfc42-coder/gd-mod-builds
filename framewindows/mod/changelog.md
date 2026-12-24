@@ -1,2 +1,2 @@
-# 3.74.0
-- AutoPath now validates future feasibility: tryInputs reports alive vs death, candidate selection prefers surviving branches over dead partial-progress branches, and confirmed candidate plans are committed with a receding-horizon tail margin (retaining validated upcoming inputs instead of immediately re-guessing). Includes 240Hz frame-gate DFS, Show Trajectory overlay, Toggle Trigger/fake orb support, Gemini audit fixes.
+# 3.75.0
+- AutoPath candidate validation now requires both surviving the candidate and surviving to the next input/tick boundary (8-frame 240Hz tail roll-forward); dead-end/next-input-blocked branches are not accepted as alive plans. Includes Show Trajectory, 240Hz frame-gate DFS, path press-state restoration, Toggle Trigger/fake orb support, and v3.70 Gemini audit fixes.
