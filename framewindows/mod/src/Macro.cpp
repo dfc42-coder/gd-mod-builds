@@ -1334,6 +1334,7 @@ bool normalizeWithResults(std::vector<frame_windows::WindowResult> const& result
     }
     auto inputs = g_state.inputs;
     std::vector<bool> used(inputs.size(), false);
+    std::vector<bool> matchedPress(inputs.size(), false);
     int shifted = 0;
     int frameOffset = 0;
     try { frameOffset = std::stoi(Mod::get()->getSettingValue<std::string>("macro-frame-offset")); } catch (...) {}
@@ -1355,6 +1356,7 @@ bool normalizeWithResults(std::vector<frame_windows::WindowResult> const& result
             if (bestIdx >= 0) {
                 int delta = static_cast<int>(std::llround((r.laterWindow - r.earlierWindow) * 0.5));
                 used[static_cast<std::size_t>(bestIdx)] = true;
+                matchedPress[static_cast<std::size_t>(bestIdx)] = true;
                 if (delta != 0) {
                     inputs[static_cast<std::size_t>(bestIdx)].frame =
                         std::max(0, inputs[static_cast<std::size_t>(bestIdx)].frame + delta);
@@ -1383,6 +1385,24 @@ bool normalizeWithResults(std::vector<frame_windows::WindowResult> const& result
                     ++shifted;
                 }
             }
+        }
+    }
+    int prunedClicks = 0;
+    if (g_state.verdict == RunVerdict::OK && !results.empty()) {
+        // Remove unmatched press+release click sets only, never lone holds/releases.
+        for (int i = static_cast<int>(inputs.size()) - 1; i >= 0; --i) {
+            if (i >= static_cast<int>(matchedPress.size()) || !inputs[static_cast<std::size_t>(i)].down) continue;
+            if (matchedPress[static_cast<std::size_t>(i)]) continue;
+            auto const press = inputs[static_cast<std::size_t>(i)];
+            int relIdx = -1;
+            for (int j = i + 1; j < static_cast<int>(inputs.size()); ++j) {
+                auto const& x = inputs[static_cast<std::size_t>(j)];
+                if (!x.down && x.button == press.button && x.player2 == press.player2) { relIdx = j; break; }
+            }
+            if (relIdx < 0) continue; // don't remove a lone hold
+            inputs.erase(inputs.begin() + relIdx);
+            inputs.erase(inputs.begin() + i);
+            ++prunedClicks;
         }
     }
     normalizeInputs(inputs);
@@ -1417,7 +1437,7 @@ bool normalizeWithResults(std::vector<frame_windows::WindowResult> const& result
         if (error) *error = err;
         return false;
     }
-    Notification::create(fmt::format("Normalized macro ({} events shifted)", shifted), NotificationIcon::Success, 2.2f)->show();
+    Notification::create(fmt::format("Normalized macro ({} events shifted, {} useless click sets removed)", shifted, prunedClicks), NotificationIcon::Success, 2.2f)->show();
     return true;
 }
 

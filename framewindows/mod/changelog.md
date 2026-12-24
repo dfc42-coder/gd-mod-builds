@@ -1,2 +1,2 @@
-# 3.63.0
-- Wired old NaN menu settings: SKIP BUFFER FINDING disables skip-useless/buffer probing; SWIFT CHECKER reduces validation repeats/retries; 2 PLAYER MODE gates P2 click scanning; MAX FRAME CAP limits window max; TRIAL SPEED controls Window Analysis update rate; BUFFER DEPTH/SEQ WITHIN influence task count; CONV CAP contributes auto-align retry depth. Includes v3.62 old menu pages, v3.61 Layout button, v3.60 layout skeleton, v3.59 disconnected windows.
+# 3.64.0
+- Normalize Macro now removes useless inputs as whole click sets (matching hold/press + release pair) for clicks without counted windows when playback verdict OK; never deletes release-only or hold-only orphan inputs; reports shifted events and removed click sets. Includes v3.63 wired NaN scanner/buffer settings, v3.62 old menu pages, v3.60 layout skeleton/Layout button, v3.59 disconnected window split detection.
