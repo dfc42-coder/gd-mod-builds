@@ -33,7 +33,7 @@ static void rebindLevel(L2& snapshot) {
     for (auto& st : snapshot.gameStates) st.level = &snapshot;
 }
 
-int tryInputs(L2& lvl, std::set<int> inputs) {
+int tryInputs(L2& lvl, std::set<int> inputs, bool* aliveOut = nullptr) {
     auto frame = lvl.currentFrame();
     auto pressBefore = lvl.press;
     while (!inputs.empty() && !lvl.gameStates.back().dead) {
@@ -44,6 +44,8 @@ int tryInputs(L2& lvl, std::set<int> inputs) {
         lvl.runFrame(lvl.press);
     }
     int final = lvl.currentFrame();
+    bool alive = !lvl.latestState().dead;
+    if (aliveOut) *aliveOut = alive;
     float lastX = lvl.latestState().pos.x;
     float lastY = lvl.latestState().pos.y;
     lvl.rollback(frame);
@@ -158,14 +160,22 @@ RouteResult findRoute(std::string const& lvlString) {
         const int attempts = wave ? 420 : 300;
         std::set<int> bestInputs;
         int bestFrame = frame;
+        bool bestAlive = false;
         for (int i = 0; i < attempts; ++i) {
             if (g_stop.load() || (i % 20 == 0 && std::chrono::steady_clock::now() > deadline)) break;
             std::set<int> inputs;
             for (int j = 0; j < toggleCount; ++j) inputs.insert(frame + (dist(rng) % (horizon + 1)));
-            int nf = tryInputs(lvl, inputs);
-            if (nf > bestFrame) {
+            bool alive = false;
+            int nf = tryInputs(lvl, inputs, &alive);
+            // Prefer candidate branches that remain alive; near-equal dead routes only
+            // serve as partial progress evidence, they do not lock in the next click.
+            bool better = nf > bestFrame + 8 ||
+                          (nf > bestFrame) ||
+                          (nf >= bestFrame - 4 && alive && !bestAlive);
+            if (better) {
                 bestFrame = nf;
                 bestInputs = inputs;
+                bestAlive = alive;
                 if (bestFrame - frame > (wave ? 80 : 500) && fail < 1000) break;
             }
         }
@@ -188,16 +198,23 @@ RouteResult findRoute(std::string const& lvlString) {
                 lvl.rollback(gateBefore);
             }
             lvl.rollback(std::max(std::max(frame - fail, trueBest - numAway), 1));
+            if (!lvl.gameStates.empty()) lvl.press = lvl.latestState().button;
             fail += 5;
             if (fail > numAway + 1000) {
                 numAway += 1000;
                 fail = 1;
-                if (numAway > 10000) { numAway = 1000; trueBest = 0; lvl.rollback(1); }
+                if (numAway > 10000) { numAway = 1000; trueBest = 0; lvl.rollback(1); lvl.press = false; }
             } else if (fail > 100) {
                 fail += 50;
             }
         } else {
-            const int commitEnd = frame + (bestFrame - frame) / 3;
+            // The candidate was already validated to bestFrame. Commit most of that
+            // confirmed plan (keep a small tail margin) so the next planned input is
+            // receding-horizon feasible instead of re-guessing immediately.
+            int span = bestFrame - frame;
+            int margin = std::min(24, std::max(1, span / 12));
+            int commitEnd = bestFrame - margin;
+            if (commitEnd <= frame) commitEnd = frame + 1;
             for (int i = frame; i < commitEnd; ++i) {
                 if (bestInputs.contains(i)) lvl.press = !lvl.press;
                 lvl.runFrame(lvl.press);

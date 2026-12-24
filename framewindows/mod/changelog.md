@@ -1,3 +1,2 @@
-# 3.73.0
-- Added Show Trajectory toggle (Showcase page) drawing P1/P2 path trails in the level during normal play, playback, preview, and sandbox replay; clears each attempt/reset and respects layout/pause.
-- Includes v3.72.0 240Hz frame-gate DFS fallback and v3.71 gd-sim Toggle Trigger/fake orb support.
+# 3.74.0
+- AutoPath now validates future feasibility: tryInputs reports alive vs death, candidate selection prefers surviving branches over dead partial-progress branches, and confirmed candidate plans are committed with a receding-horizon tail margin (retaining validated upcoming inputs instead of immediately re-guessing). Includes 240Hz frame-gate DFS, Show Trajectory overlay, Toggle Trigger/fake orb support, Gemini audit fixes.
