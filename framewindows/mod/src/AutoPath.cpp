@@ -109,6 +109,31 @@ static std::vector<std::pair<int, bool>> simplifyRoute(std::string const& lvlStr
     return out;
 }
 
+// Exact 240Hz frame-gate fallback: branch every tick and test hazards/solids
+// directly through the simulator until a short gated section is passed.
+static bool gateDfs(L2& lvl, int depth, int maxDepth, int& nodes, int maxNodes,
+                    std::chrono::steady_clock::time_point const& deadline) {
+    if (lvl.gameStates.empty()) return false;
+    auto const& cur = lvl.latestState();
+    if (cur.dead) return false;
+    if (cur.pos.x >= lvl.length) return true;
+    if (depth >= maxDepth || ++nodes > maxNodes || std::chrono::steady_clock::now() > deadline) return false;
+    int before = lvl.currentFrame();
+    bool oldPress = lvl.press;
+    for (int k = 0; k < 2; ++k) {
+        bool pressed = (k == 0) ? oldPress : !oldPress;
+        lvl.press = pressed;
+        // Explicit fixed 240Hz tick; frame gates only pass with exact per-tick checks.
+        lvl.runFrame(pressed, 1.0f / 240.0f);
+        if (!lvl.latestState().dead) {
+            if (gateDfs(lvl, depth + 1, maxDepth, nodes, maxNodes, deadline)) return true;
+        }
+        lvl.rollback(before);
+        lvl.press = oldPress;
+    }
+    return false;
+}
+
 RouteResult findRoute(std::string const& lvlString) {
     RouteResult out;
     L2 lvl(lvlString);
@@ -145,6 +170,23 @@ RouteResult findRoute(std::string const& lvlString) {
             }
         }
         if (bestFrame == frame) {
+            // Frame-gate fallback: try exact 240Hz per-tick branch search before rewinding.
+            {
+                int gateNodes = 0;
+                auto gateDeadline = std::chrono::steady_clock::now() + std::chrono::milliseconds(500);
+                int gateBefore = lvl.currentFrame();
+                if (gateDfs(lvl, 0, 36, gateNodes, 30000, gateDeadline)) {
+                    if (lvl.currentFrame() > trueBest) trueBest = lvl.currentFrame();
+                    fail = 0;
+                    numAway = 1000;
+                    if (lvl.currentFrame() > lvlBest.currentFrame()) {
+                        lvlBest = lvl;
+                        rebindLevel(lvlBest);
+                    }
+                    continue;
+                }
+                lvl.rollback(gateBefore);
+            }
             lvl.rollback(std::max(std::max(frame - fail, trueBest - numAway), 1));
             fail += 5;
             if (fail > numAway + 1000) {
