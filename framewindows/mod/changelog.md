@@ -1,2 +1,2 @@
-# 3.66.0
-- Fixed resetLevel crash in TeleportPortalObject::setRotation caused by Layout Mode addObject skipping PlayLayer::addObject for decorations and mutating object color-channel internals; objects are now always registered with PlayLayer first and only visually hidden/flattened. Includes v3.65 completed NaN setting wiring, v3.64 whole-pair useless click pruning, v3.60 layout skeleton + Layout button, v3.59 disconnected window split detection.
+# 3.67.0
+- Fixed Load Macro UI: row backgrounds/labels now live in a dedicated rows node cleaned on every rebuild (no ghost/overlapping rows after search/delete/select), added page navigation with 1/N indicator for more than 7 macros, safe empty state, and texture fallbacks for folder/plus/page/checkbox/delete buttons so no invisible icon buttons remain. Includes v3.66 Layout Mode resetLevel crash fix, v3.65 old NaN setting wiring, v3.64 Normalize genuine click-set pruning.

@@ -72,6 +72,9 @@ protected:
     CCLabelBMFont* m_countLabel = nullptr;
     CCMenu* m_listMenu = nullptr;
     CCMenu* m_bottomMenu = nullptr;
+    CCNode* m_rowsNode = nullptr;
+    CCLabelBMFont* m_pageLabel = nullptr;
+    int m_page = 0;
     std::string m_filter;
     std::vector<std::filesystem::path> m_visible;
     std::set<std::string> m_selected;
@@ -84,6 +87,7 @@ protected:
     void rebuildList() {
         if (!m_listMenu) return;
         m_listMenu->removeAllChildrenWithCleanup(true);
+        if (m_rowsNode) m_rowsNode->removeAllChildrenWithCleanup(true);
         m_visible.clear();
         std::string f = lower(m_filter);
         for (auto const& path : MacroPlayback::findMacroFiles()) {
@@ -91,11 +95,23 @@ protected:
             if (!f.empty() && lower(name).find(f) == std::string::npos) continue;
             m_visible.push_back(path);
         }
+        constexpr int perPage = 7;
+        int pages = std::max(1, (static_cast<int>(m_visible.size()) + perPage - 1) / perPage);
+        m_page = std::clamp(m_page, 0, pages - 1);
         if (m_countLabel) m_countLabel->setString(fmt::format("{} Macros", m_visible.size()).c_str());
+        if (m_pageLabel) m_pageLabel->setString(fmt::format("{}/{}", m_page + 1, pages).c_str());
         auto size = m_mainLayer->getContentSize();
-        int rows = std::min<int>(static_cast<int>(m_visible.size()), 7);
+        int first = m_page * perPage;
+        int rows = std::min<int>(static_cast<int>(m_visible.size()) - first, perPage);
+        if (rows <= 0) {
+            auto* empty = CCLabelBMFont::create("No macros found", "bigFont.fnt");
+            empty->setScale(0.36f);
+            empty->setColor({170, 180, 200});
+            empty->setPosition({size.width / 2.f, size.height / 2.f});
+            if (m_rowsNode) m_rowsNode->addChild(empty);
+        }
         for (int i = 0; i < rows; ++i) {
-            auto const& path = m_visible[i];
+            auto const& path = m_visible[static_cast<std::size_t>(first + i)];
             std::string name = path.filename().string();
             if (name.size() > 30) name = name.substr(0, 27) + "...";
             float y = size.height - 112.f - i * 31.f;
@@ -104,13 +120,13 @@ protected:
             bg->setPosition({size.width / 2.f, y});
             bg->setColor({38, 42, 58});
             bg->setOpacity(225);
-            m_mainLayer->addChild(bg, 1);
+            if (m_rowsNode) m_rowsNode->addChild(bg, 1);
             auto* lbl = CCLabelBMFont::create(name.c_str(), "bigFont.fnt");
             lbl->setAnchorPoint({0.f, 0.5f});
             lbl->setPosition({68.f, y + 3.f});
             lbl->setScale(0.32f);
             lbl->setColor({225, 230, 245});
-            m_mainLayer->addChild(lbl, 2);
+            if (m_rowsNode) m_rowsNode->addChild(lbl, 2);
             std::string ext = path.extension().string();
             if (ext.size() > 1) ext = ext.substr(1);
             auto* sub = CCLabelBMFont::create(fmt::format("{}", ext).c_str(), "chatFont.fnt");
@@ -118,23 +134,27 @@ protected:
             sub->setPosition({68.f, y - 8.f});
             sub->setScale(0.30f);
             sub->setColor({150, 170, 200});
-            m_mainLayer->addChild(sub, 2);
+            if (m_rowsNode) m_rowsNode->addChild(sub, 2);
 
             auto* on = CCSprite::createWithSpriteFrameName("GJ_checkOn_001.png");
             auto* off = CCSprite::createWithSpriteFrameName("GJ_checkOff_001.png");
-            auto* chk = CCMenuItemToggler::create(off, on, this, menu_selector(MacroSelectPopup::onSelect));
-            chk->setPosition({36.f, y});
-            chk->setScale(0.55f);
-            chk->setUserObject(CCString::create(path.string()));
-            chk->toggle(m_selected.contains(path.string()));
-            m_listMenu->addChild(chk);
+            if (on && off) {
+                auto* chk = CCMenuItemToggler::create(off, on, this, menu_selector(MacroSelectPopup::onSelect));
+                chk->setPosition({36.f, y});
+                chk->setScale(0.55f);
+                chk->setUserObject(CCString::create(path.string()));
+                chk->toggle(m_selected.contains(path.string()));
+                m_listMenu->addChild(chk);
+            }
 
             auto* delSpr = CCSprite::createWithSpriteFrameName("GJ_deleteIcon_001.png");
-            delSpr->setScale(0.45f);
-            auto* delBtn = CCMenuItemSpriteExtra::create(delSpr, this, menu_selector(MacroSelectPopup::onDeleteRow));
-            delBtn->setPosition({size.width - 112.f, y});
-            delBtn->setUserObject(CCString::create(path.string()));
-            m_listMenu->addChild(delBtn);
+            if (delSpr) {
+                delSpr->setScale(0.45f);
+                auto* delBtn = CCMenuItemSpriteExtra::create(delSpr, this, menu_selector(MacroSelectPopup::onDeleteRow));
+                delBtn->setPosition({size.width - 112.f, y});
+                delBtn->setUserObject(CCString::create(path.string()));
+                m_listMenu->addChild(delBtn);
+            }
 
             auto* loadSpr = ButtonSprite::create("Load");
             loadSpr->setScale(0.43f);
@@ -144,6 +164,9 @@ protected:
             m_listMenu->addChild(loadBtn);
         }
     }
+
+    void onPrevPage(CCObject*) { --m_page; rebuildList(); }
+    void onNextPage(CCObject*) { ++m_page; rebuildList(); }
 
     void onSelect(CCObject* sender) {
         auto* t = typeinfo_cast<CCMenuItemToggler*>(sender);
@@ -157,6 +180,7 @@ protected:
 
     void onSearch(std::string const& text) {
         m_filter = text;
+        m_page = 0;
         auto it = m_filter.begin();
         while (it != m_filter.end()) {
             if (*it == '\n' || *it == '\r') it = m_filter.erase(it);
@@ -183,6 +207,10 @@ protected:
         m_search->setCallback([this](std::string const& text) { onSearch(text); });
         m_mainLayer->addChild(m_search);
 
+        m_rowsNode = CCNode::create();
+        m_rowsNode->setPosition({0.f, 0.f});
+        m_mainLayer->addChild(m_rowsNode, 1);
+
         m_listMenu = CCMenu::create();
         m_listMenu->setPosition({0.f, 0.f});
         m_mainLayer->addChild(m_listMenu, 3);
@@ -198,20 +226,50 @@ protected:
         m_bottomMenu->addChild(delAllBtn);
 
         auto* folderSpr = CCSprite::createWithSpriteFrameName("GJ_folderBtn_001.png");
+        if (!folderSpr) folderSpr = CCSprite::createWithSpriteFrameName("folderIcon_001.png");
         if (!folderSpr) folderSpr = CCSprite::createWithSpriteFrameName("GJ_optionsBtn_001.png");
+        CCMenuItemSpriteExtra* folderBtn = nullptr;
         if (folderSpr) {
-            folderSpr->setScale(0.55f);
-            auto* folderBtn = CCMenuItemSpriteExtra::create(folderSpr, this, menu_selector(MacroSelectPopup::onShowFolder));
-            folderBtn->setPosition({size.width - 90.f, 29.f});
-            m_bottomMenu->addChild(folderBtn);
+            folderSpr->setScale(0.62f);
+            folderBtn = CCMenuItemSpriteExtra::create(folderSpr, this, menu_selector(MacroSelectPopup::onShowFolder));
+        } else {
+            auto* bs = ButtonSprite::create("Folder", "bigFont.fnt", "GJ_button_01.png", 0.45f);
+            folderBtn = CCMenuItemSpriteExtra::create(bs, this, menu_selector(MacroSelectPopup::onShowFolder));
         }
+        folderBtn->setPosition({size.width - 74.f, 29.f});
+        m_bottomMenu->addChild(folderBtn);
+
         auto* plusSpr = CCSprite::createWithSpriteFrameName("GJ_plusBtn_001.png");
+        CCMenuItemSpriteExtra* plusBtn = nullptr;
         if (plusSpr) {
-            plusSpr->setScale(0.55f);
-            auto* plusBtn = CCMenuItemSpriteExtra::create(plusSpr, this, menu_selector(MacroSelectPopup::onShowFolder));
-            plusBtn->setPosition({size.width - 45.f, 29.f});
-            m_bottomMenu->addChild(plusBtn);
+            plusSpr->setScale(0.58f);
+            plusBtn = CCMenuItemSpriteExtra::create(plusSpr, this, menu_selector(MacroSelectPopup::onShowFolder));
+        } else {
+            auto* bs = ButtonSprite::create("+", "bigFont.fnt", "GJ_button_01.png", 0.55f);
+            plusBtn = CCMenuItemSpriteExtra::create(bs, this, menu_selector(MacroSelectPopup::onShowFolder));
         }
+        plusBtn->setPosition({size.width - 36.f, 29.f});
+        m_bottomMenu->addChild(plusBtn);
+
+        auto* prevSpr = CCSprite::createWithSpriteFrameName("GJ_arrow_02_001.png");
+        if (!prevSpr) prevSpr = ButtonSprite::create("<", "bigFont.fnt", "GJ_button_01.png", 0.42f);
+        else prevSpr->setScale(0.55f);
+        auto* prevBtn = CCMenuItemSpriteExtra::create(prevSpr, this, menu_selector(MacroSelectPopup::onPrevPage));
+        prevBtn->setPosition({205.f, 29.f});
+        m_bottomMenu->addChild(prevBtn);
+
+        m_pageLabel = CCLabelBMFont::create("1/1", "chatFont.fnt");
+        m_pageLabel->setScale(0.45f);
+        m_pageLabel->setPosition({235.f, 29.f});
+        m_bottomMenu->addChild(m_pageLabel);
+
+        auto* nextSpr = CCSprite::createWithSpriteFrameName("GJ_arrow_01_001.png");
+        if (!nextSpr) nextSpr = ButtonSprite::create(">", "bigFont.fnt", "GJ_button_01.png", 0.42f);
+        else nextSpr->setScale(0.55f);
+        auto* nextBtn = CCMenuItemSpriteExtra::create(nextSpr, this, menu_selector(MacroSelectPopup::onNextPage));
+        nextBtn->setPosition({265.f, 29.f});
+        m_bottomMenu->addChild(nextBtn);
+
         rebuildList();
         return true;
     }
