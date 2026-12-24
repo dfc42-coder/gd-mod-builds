@@ -203,6 +203,7 @@ Object::Object(Vec2D s, std::unordered_map<int, std::string>&& fields) {
 
 bool Object::touching(Player const& player) const {
 	if (noTouch) return false;
+	if (player.level && !player.level->isGroupActive(*this)) return false;
 	int r = std::abs(rotation);
 	return intersects((r == 0 || r == 90 || r == 180 || r == 270) ? player.unrotatedHitbox() : (Entity&)player);
 }

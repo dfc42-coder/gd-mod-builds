@@ -84,6 +84,15 @@ Level::Level(std::string const& lvlString) {
 			if (t.targetGroup > 0 && (t.dx != 0.f || t.dy != 0.f)) moveTriggers.push_back(t);
 			continue;
 		}
+		if (obj[1] == "1049") {
+			ToggleTrigger t;
+			t.pos = { stod_def(obj[2], 0.f), stod_def(obj[3], 0.f) };
+			t.targetGroup = atoi(obj[51].c_str());
+			t.activateGroup = obj[56].empty() || obj[56] != "0";
+			t.touchTriggered = obj[11] == "1";
+			if (t.targetGroup > 0) toggleTriggers.push_back(t);
+			continue;
+		}
 
 		if (auto ob_o = Object::create(std::move(obj))) {
 			auto ob = ob_o.value();
@@ -162,6 +171,38 @@ void Level::updateMovingObjects(int frameIndex) {
 	}
 }
 
+void Level::updateGroupStates(int frameIndex) {
+	groupActive.clear();
+	if (toggleTriggers.empty()) return;
+	struct Activated { int first; int target; bool activate; };
+	std::vector<Activated> active;
+	for (auto const& t : toggleTriggers) {
+		int first = -1;
+		for (int i = static_cast<int>(gameStates.size()) - 1; i >= 1; --i) {
+			auto const& st = gameStates[i];
+			bool xReached = st.pos.x >= t.pos.x - 15.f;
+			bool yReached = !t.touchTriggered || std::abs(st.pos.y - t.pos.y) <= 45.f;
+			if (!(xReached && yReached)) break;
+			first = i;
+		}
+		if (first >= 1 && first <= frameIndex) active.push_back({first, t.targetGroup, t.activateGroup});
+	}
+	std::stable_sort(active.begin(), active.end(), [](Activated const& a, Activated const& b) {
+		return a.first < b.first;
+	});
+	for (auto const& a : active) groupActive[a.target] = a.activate;
+}
+
+bool Level::isGroupActive(Object const& obj) const {
+	if (obj.groupCount == 0) return true;
+	if (groupActive.empty()) return true;
+	for (uint8_t i = 0; i < obj.groupCount; ++i) {
+		auto it = groupActive.find(obj.groups[i]);
+		if (it == groupActive.end() || it->second) return true;
+	}
+	return false;
+}
+
 Player& Level::runFrame(bool pressed, float dt) {
 	Player p = gameStates.back();
 
@@ -177,6 +218,7 @@ Player& Level::runFrame(bool pressed, float dt) {
 		return gameStates.back();
 	}
 	updateMovingObjects(static_cast<int>(gameStates.size()));
+	updateGroupStates(static_cast<int>(gameStates.size()));
 
 	// Objects from previous, current, and next section are all collision tested
 	size_t sectionIdx = std::min(std::max(0, (int)(p.pos.x / sectionSize)), (int)sections.size() - 1);

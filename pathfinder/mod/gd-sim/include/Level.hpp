@@ -2,6 +2,7 @@
 #include <Object.hpp>
 #include <Player.hpp>
 #include <vector>
+#include <unordered_map>
 
 
 /**
@@ -22,9 +23,18 @@ class Level {
 		bool touchTriggered = false;
 		int easing = 0;
 	};
+	struct ToggleTrigger {
+		Vec2D pos;
+		int targetGroup = 0;
+		bool activateGroup = true;
+		bool touchTriggered = false;
+	};
 	std::vector<MoveTrigger> moveTriggers;
+	std::vector<ToggleTrigger> toggleTriggers;
 	std::vector<std::pair<size_t, size_t>> movableIndices;
+	std::unordered_map<int, bool> groupActive;
 	void updateMovingObjects(int frameIndex);
+	void updateGroupStates(int frameIndex);
  public:
  	/**
  	 * All player states are stored, including previous states. This way, Pathfinder
@@ -50,6 +60,7 @@ class Level {
  	/// Go back to a certain frame. Used in Pathfinder.
  	void rollback(int frame);
 
+	bool isGroupActive(class Object const& obj) const;
  	int currentFrame() const;
  	Player const& getState(int frame) const;
  	Player& latestState();

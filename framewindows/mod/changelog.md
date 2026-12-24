@@ -1,2 +1,2 @@
-# 3.70.0
-- Gemini audit fixes: closed FrameWindowsPlayLayer class before LevelInfoLayer hook; gd-sim Object groups now fixed std::array (trivially copyable, no use-after-free) and ObjectContainer alignas; AutoPath snapshot Player::level rebinding, int toggle frames, integer commit boundary, indexed event extraction; Disconnected marker label tag 77 so `~ ^ +` suffixes appear; Recorder clears frame fixes on full restart; Macro loadFile preserves prior frameFixes on failed load; pauseEnd guard; onQuit no premature pauseEnd; disconnected split picks two widest runs correctly.
+# 3.71.0
+- gd-sim Toggle Trigger (id 1049) support: parses target group (key 51), activate/deactivate state (key 56), touch-triggered flag (key 11), applies deterministic group active states over frame history/rollback, and objects/orbs in disabled groups no longer collide or get clicked. Helps AutoPath recognize fake/disabled orbs. Includes v3.70 Gemini audit fixes.
