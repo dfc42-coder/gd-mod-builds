@@ -270,7 +270,9 @@ void Controller::buildHUD() {
     try { hudStyle = Mod::get()->getSettingValue<std::string>("hud-style"); } catch (...) {}
     if (hudStyle == "Dark Panel") {
         if (auto* bg = CCScale9Sprite::create("square02b_001.png")) {
-            bg->setContentSize({146.f, rowH * static_cast<float>(buckets.size()) + 14.f + (lastRow ? 14.f : 0.f)});
+            bool detail = lastRow;
+            try { detail = detail || Mod::get()->getSettingValue<bool>("show-ms") || Mod::get()->getSettingValue<bool>("show-hz"); } catch (...) {}
+            bg->setContentSize({146.f, rowH * static_cast<float>(buckets.size()) + 14.f + (detail ? 14.f : 0.f)});
             bg->setAnchorPoint({0.f, 1.f});
             bg->setPosition({-7.f, 11.f});
             bg->setColor({0, 0, 0});
@@ -310,8 +312,13 @@ void Controller::buildHUD() {
         m_counters.push_back({bucket, 0, value, color, rangeLabel, isTotal, isOverflow, textScale});
     }
 
+    bool showMs = false, showHz = false;
+    try {
+        showMs = Mod::get()->getSettingValue<bool>("show-ms");
+        showHz = Mod::get()->getSettingValue<bool>("show-hz");
+    } catch (...) {}
     float bottomY = -rowH * static_cast<float>(m_counters.size()) - 4.f;
-    if (lastRow) {
+    if (lastRow || showMs || showHz) {
         auto* lbl = cocos2d::CCLabelBMFont::create("Last: -", "bigFont.fnt");
         if (lbl) {
             lbl->setAnchorPoint({0.f, 0.5f});
@@ -346,9 +353,14 @@ void Controller::pulseHUD(double windowFrames) {
     try { hideZero = Mod::get()->getSettingValue<bool>("hide-zero-rows"); } catch (...) {}
 
     if (m_lastWindowLabel) {
-        auto text = fmt::format("Last: {}f ({:.1f}ms, {:.1f}Hz)",
-            formatWindowFrames(windowFrames), windowFrames * 1000.0 / effectiveTps(),
-            effectiveTps() / std::max(0.001, windowFrames));
+        bool showMs = false, showHz = false;
+        try {
+            showMs = Mod::get()->getSettingValue<bool>("show-ms");
+            showHz = Mod::get()->getSettingValue<bool>("show-hz");
+        } catch (...) {}
+        std::string text = fmt::format("Last: {}f", formatWindowFrames(windowFrames));
+        if (showMs) text += fmt::format(" ({:.1f}ms)", windowFrames * 1000.0 / effectiveTps());
+        if (showHz) text += fmt::format(" ({:.1f}Hz)", effectiveTps() / std::max(0.001, windowFrames));
         m_lastWindowLabel->setString(text.c_str());
     }
 
@@ -460,14 +472,6 @@ cocos2d::CCNode* Controller::newRing(double windowFrames) {
     marker->addChild(ring);
 
     std::string text = formatWindowFrames(windowFrames);
-    if (windowFrames > 0.0) {
-        if (Mod::get()->getSettingValue<bool>("show-ms")) {
-            text += fmt::format(" ({:.1f}ms)", windowFrames * 1000.0 / effectiveTps());
-        }
-        if (Mod::get()->getSettingValue<bool>("show-hz")) {
-            text += fmt::format(" ({:.1f}Hz)", effectiveTps() / std::max(0.001, windowFrames));
-        }
-    }
     if (auto* label = cocos2d::CCLabelBMFont::create(text.c_str(), "bigFont.fnt")) {
         label->setAnchorPoint({1.f, .5f});
         label->setPosition({-14.f, 0.f});

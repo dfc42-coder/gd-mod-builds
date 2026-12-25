@@ -1,2 +1,2 @@
-# 3.75.0
-- AutoPath candidate validation now requires both surviving the candidate and surviving to the next input/tick boundary (8-frame 240Hz tail roll-forward); dead-end/next-input-blocked branches are not accepted as alive plans. Includes Show Trajectory, 240Hz frame-gate DFS, path press-state restoration, Toggle Trigger/fake orb support, and v3.70 Gemini audit fixes.
+# 3.76.0
+- Ring markers now show only frame count + disconnect/alignment/overflow symbol; ms/Hz details moved to on-screen HUD last-window line (appears when Show Milliseconds or Show Window Hz is enabled, even if Last Window row is off).
