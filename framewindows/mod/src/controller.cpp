@@ -4,6 +4,7 @@
 #include "Recorder.hpp"
 #include <fstream>
 #include <cmath>
+#include <cmath>
 #include <matjson.hpp>
 
 using namespace geode::prelude;
@@ -1027,7 +1028,8 @@ void Controller::clearTrajectory() {
     m_trajP1.clear();
     m_trajP2.clear();
     if (m_trajectory) {
-        if (m_trajectory->getParent()) m_trajectory->removeFromParentAndCleanup(true);
+        if (m_trajectory->getParent()) m_trajectory->removeFromParentAndCleanup(false);
+        m_trajectory->release();
         m_trajectory = nullptr;
     }
 }
@@ -1042,19 +1044,26 @@ void Controller::updateTrajectory(PlayLayer* layer) {
     }
     if (!layer->m_objectLayer) return;
     if (!m_trajectory || m_trajectory->getParent() != layer->m_objectLayer) {
-        if (m_trajectory && m_trajectory->getParent()) m_trajectory->removeFromParentAndCleanup(true);
+        if (m_trajectory) {
+            if (m_trajectory->getParent()) m_trajectory->removeFromParentAndCleanup(false);
+            m_trajectory->release();
+            m_trajectory = nullptr;
+        }
         m_trajectory = cocos2d::CCDrawNode::create();
         if (!m_trajectory) return;
+        m_trajectory->retain();
         layer->m_objectLayer->addChild(m_trajectory, 999999);
     }
     m_trajectory->setVisible(true);
     auto addPoint = [](PlayerObject* p, std::vector<cocos2d::CCPoint>& pts) {
         if (!p) return;
         auto pos = p->getPosition();
+        if (!std::isfinite(pos.x) || !std::isfinite(pos.y)) return;
         if (pts.empty()) { pts.push_back(pos); return; }
         float dx = pos.x - pts.back().x;
         float dy = pos.y - pts.back().y;
-        if (dx * dx + dy * dy > 4.f) pts.push_back(pos);
+        float d2 = dx * dx + dy * dy;
+        if (std::isfinite(d2) && d2 > 4.f && d2 < 1.0e12f) pts.push_back(pos);
         if (pts.size() > 1400) pts.erase(pts.begin(), pts.begin() + 300);
     };
     addPoint(layer->m_player1, m_trajP1);

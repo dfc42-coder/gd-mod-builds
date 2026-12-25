@@ -1,2 +1,2 @@
-# 3.76.0
-- Ring markers now show only frame count + disconnect/alignment/overflow symbol; ms/Hz details moved to on-screen HUD last-window line (appears when Show Milliseconds or Show Window Hz is enabled, even if Last Window row is off).
+# 3.77.0
+- Hardened Show Trajectory against crash/lifetime issues: retained CCDrawNode, safe release/reparent, finite-position guards, no cleanup-free dangling pointer when level/object layer changes. Includes v3.76 ring ms/Hz move to on-screen HUD.
