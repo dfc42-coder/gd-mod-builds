@@ -1286,8 +1286,10 @@ bool Controller::scanClick(PlayLayer* layer, ClickJob& job) {
                   &releaseEarlier, &releaseLater, &releaseDisconnected, nullptr, nullptr, nullptr, nullptr, nullptr);
     }
 
+    bool countReleases = true;
+    try { countReleases = Mod::get()->getSettingValue<bool>("count-releases"); } catch (...) {}
     const bool showPress = measurePress && !skipped && !pressOver && pressWindow > 0.0 && inRange(pressWindow);
-    const bool showRelease = !skipped && measureRelease && !ignoreRelease &&
+    const bool showRelease = countReleases && !skipped && measureRelease && !ignoreRelease &&
         !releaseOver && releaseWindow > 0.0 && inRange(releaseWindow);
 
     if (measurePress) {
@@ -1384,10 +1386,8 @@ bool Controller::scanClick(PlayLayer* layer, ClickJob& job) {
         if (alignMode == "Typical") displayPress = (alignMin + alignMax) * 0.5;
         else if (alignMode == "Worst") displayPress = alignMin;
     }
-    bool countReleases = true;
-    try { countReleases = Mod::get()->getSettingValue<bool>("count-releases"); } catch (...) {}
     if (pressOver && measurePress && !skipped && pressWindow > 0.0) pulseHUD(pressWindow);
-    if (releaseOver && measureRelease && !skipped && !ignoreRelease && releaseWindow > 0.0) pulseHUD(releaseWindow);
+    if (countReleases && releaseOver && measureRelease && !skipped && !ignoreRelease && releaseWindow > 0.0) pulseHUD(releaseWindow);
     std::string pressSuffix;
     if (disconnected || releaseDisconnected) pressSuffix += "~";
     if (alignVariants > 0 && (alignCut || (alignMax > pressWindow + 1e-6))) pressSuffix += "^";
