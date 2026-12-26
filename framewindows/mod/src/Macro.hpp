@@ -21,6 +21,7 @@ struct MacroInput {
 
 namespace MacroPlayback {
     enum class RunVerdict { None, Running, OK, DiedAtFrame, NeverReachedEnd };
+    std::string currentLevelHash();
     bool loadFile(std::filesystem::path const& path, std::string* error = nullptr);
     bool loadLatest(std::string* error = nullptr);
     bool hasMacro();

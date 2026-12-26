@@ -142,6 +142,13 @@ std::string defaultPath() {
     auto dir = std::filesystem::path(Mod::get()->getSaveDir().string()) / "imports";
     std::error_code ec;
     std::filesystem::create_directories(dir, ec);
+    return (dir / "current_macro.json").string();
+}
+
+static void backupCurrentMacro(std::filesystem::path const& current) {
+    std::error_code ec;
+    auto dir = current.parent_path() / "backups";
+    std::filesystem::create_directories(dir, ec);
     std::string levelPart = "level";
     if (auto* pl = PlayLayer::get(); pl && pl->m_level && !pl->m_level->m_levelName.empty()) {
         levelPart = pl->m_level->m_levelName;
@@ -164,14 +171,19 @@ std::string defaultPath() {
     char stamp[32];
     std::strftime(stamp, sizeof(stamp), "%Y%m%d-%H%M%S", &tmv);
     std::string base = fmt::format("recorded_{}_{}", levelPart, stamp);
-    auto path = dir / (base + ".json");
+    auto backup = dir / (base + ".json");
     int suffix = 2;
-    while (std::filesystem::exists(path)) {
-        path = dir / (base + "_" + std::to_string(suffix++) + ".json");
+    while (std::filesystem::exists(backup)) {
+        backup = dir / (base + "_" + std::to_string(suffix++) + ".json");
     }
-    return path.string();
+    std::filesystem::copy_file(current, backup, std::filesystem::copy_options::overwrite_existing, ec);
+    auto gdr = current; gdr.replace_extension(".gdr2");
+    if (!ec && std::filesystem::exists(gdr, ec)) {
+        auto bgdr = backup; bgdr.replace_extension(".gdr2");
+        std::filesystem::copy_file(gdr, bgdr, std::filesystem::copy_options::overwrite_existing, ec);
+    }
+    Notification::create(fmt::format("Backup: {}", backup.filename().string()), NotificationIcon::Info, 1.6f)->show();
 }
-
 bool save(std::filesystem::path const& path, std::string* error) {
     try {
         std::error_code ec;
@@ -214,6 +226,7 @@ bool save(std::filesystem::path const& path, std::string* error) {
             {"version", 1},
             {"level", levelName},
             {"levelId", levelId},
+            {"levelHash", MacroPlayback::currentLevelHash()},
             {"count", static_cast<int>(g_inputs.size())},
             {"inputs", arr},
             {"frameFixes", fixesArr},
@@ -240,6 +253,7 @@ bool saveDefault(std::string* error) {
     if (ok) {
         std::string gerr;
         (void)MacroPlayback::saveGdr2(g_inputs, gdrPath, &gerr);
+        backupCurrentMacro(path);
     }
     if (ok) {
         std::string err;

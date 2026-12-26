@@ -278,6 +278,7 @@ void runAuto(std::string levelString, std::string levelName, int levelId, bool a
             {"version", 1},
             {"level", levelName},
             {"levelId", levelId},
+            {"levelHash", MacroPlayback::currentLevelHash()},
             {"count", static_cast<int>(events.size())},
             {"inputs", arr},
         });

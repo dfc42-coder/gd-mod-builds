@@ -545,12 +545,17 @@ PathState Controller::runPath(
                 if (et <= consumed + 1e-9) nextAt = consumed;
                 else if (et < 1.0 - 1e-9) nextAt = et;
             }
+            bool releaseThisTick = false;
+            for (std::size_t pi = playbackIndex; pi < playback.size(); ++pi) {
+                if (playback[pi].exactTime >= static_cast<double>(now) + 1.0 - 1e-9) break;
+                if (!playback[pi].down) { releaseThisTick = true; break; }
+            }
             const bool canSplit =
                 probe->m_isOnGround ||
                 probe->m_isDashing ||
                 probe->m_isDart || probe->m_isBird || probe->m_isShip || probe->m_isSwing ||
                 (probe->m_touchingRings && probe->m_touchingRings->count() > 0) ||
-                (probe->m_isRobot && playbackIndex < playback.size() && !playback[playbackIndex].down);
+                (probe->m_isRobot && releaseThisTick);
             if (!canSplit && nextAt < 1.0 - 1e-9) {
                 nextAt = 1.0;
             }

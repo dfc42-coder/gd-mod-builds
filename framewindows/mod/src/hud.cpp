@@ -49,7 +49,7 @@ const std::array<NaNPresetRow, 7>& nanPresetRows() {
     return rows;
 }
 cocos2d::ccColor3B nanPresetColor(double windowFrames) {
-    int w = static_cast<int>(std::ceil(std::max(0.0, windowFrames) - 1e-6));
+    int w = std::max(1, static_cast<int>(std::floor(std::max(0.0, windowFrames) + 1e-6)));
     if (w <= 1) return {0xFE, 0x4F, 0x50};
     if (w == 2) return {0xFF, 0xB3, 0x55};
     if (w == 3) return {0xFD, 0xFE, 0x78};
@@ -118,7 +118,7 @@ int Controller::soundId() {
 
 void Controller::playSound(double frames) {
     if (frames == 0 || !soundsOn()) return;
-    const int index = static_cast<int>(std::min(12.0, std::ceil(frames - 1e-6)));
+    const int index = std::max(1, static_cast<int>(std::min(12.0, std::floor(std::max(0.0, frames) + 1e-6))));
 
     auto* audio = FMODAudioEngine::get();
     if (!audio) return;
@@ -348,7 +348,7 @@ void Controller::buildHUD() {
 
 void Controller::pulseHUD(double windowFrames) {
     if (!m_hud || windowFrames <= 0.0) return;
-    const std::uint64_t wf = static_cast<std::uint64_t>(std::ceil(windowFrames - 1e-6));
+    const std::uint64_t wf = static_cast<std::uint64_t>(std::max(1.0, std::floor(windowFrames + 1e-6)));
     bool hideZero = false;
     try { hideZero = Mod::get()->getSettingValue<bool>("hide-zero-rows"); } catch (...) {}
 
@@ -431,7 +431,7 @@ cocos2d::ccColor3B Controller::ringColor(double windowFrames) const {
         {0xFF, 0xC4, 0x6B}, // 15-16 gold
         {0xFF, 0xF0, 0x8A}, // 16-17 pale yellow
     };
-    return kPalette[std::min<std::uint64_t>(static_cast<std::uint64_t>(std::ceil(std::max(0.0, windowFrames) - 1e-6)), 17)];
+    return kPalette[std::min<std::uint64_t>(static_cast<std::uint64_t>(std::max(1.0, std::floor(std::max(0.0, windowFrames) + 1e-6))), 17)];
 }
 
 cocos2d::CCNode* Controller::newRing(double windowFrames) {

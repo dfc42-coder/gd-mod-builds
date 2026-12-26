@@ -50,6 +50,7 @@ struct PlaybackState {
     int verdictFrameValue = -1;
     std::string name;
     std::string format;
+    std::string levelHash;
     std::filesystem::path path;
     std::vector<MacroInput> inputs;
     std::size_t index = 0;
@@ -557,6 +558,24 @@ bool parseCml(std::filesystem::path const& path, std::vector<MacroInput>& out, d
 
 namespace MacroPlayback {
 
+std::string currentLevelHash() {
+    auto* pl = PlayLayer::get();
+    if (!pl || !pl->m_level || pl->m_level->m_levelString.empty()) return "";
+    std::string const& raw = pl->m_level->m_levelString;
+    std::uint64_t h = 1469598103934665603ULL;
+    for (unsigned char c : raw) {
+        h ^= static_cast<std::uint64_t>(c);
+        h *= 1099511628211ULL;
+    }
+    return fmt::format("{:016x}", h);
+}
+
+static bool levelHashMatchesCurrent(std::string const& hash) {
+    if (hash.empty()) return true;
+    auto cur = currentLevelHash();
+    return cur.empty() || cur == hash;
+}
+
 std::vector<std::filesystem::path> findMacroFiles() {
     std::vector<std::filesystem::path> out;
     auto addModDir = [&](char const* id, char const* sub = nullptr) {
@@ -606,6 +625,7 @@ bool loadFile(std::filesystem::path const& path, std::string* error) {
         };
         g_state.frameFixIndex = 0;
         std::vector<MacroInput> inputs;
+        std::string parsedLevelHash;
         auto ext = lowerExt(path);
         std::string format = ext;
 
@@ -621,6 +641,9 @@ bool loadFile(std::filesystem::path const& path, std::string* error) {
             auto parsed = matjson::parse(buf.str());
             if (parsed.isErr()) { g_state.frameFixes = oldFixes; if (error) *error = "Invalid json"; return false; }
             auto root = parsed.unwrap();
+            if (root.isObject() && root.contains("levelHash") && root["levelHash"].isString()) {
+                parsedLevelHash = root["levelHash"].asString().unwrapOr("");
+            }
             double fps = 240.0;
             if (root.contains("settings") && root["settings"].isObject()) {
                 try {
@@ -825,6 +848,7 @@ bool loadFile(std::filesystem::path const& path, std::string* error) {
         }
         g_state.inputs = std::move(inputs);
         g_state.frameFixIndex = 0;
+        g_state.levelHash = std::move(parsedLevelHash);
         g_state.name = path.filename().string();
         g_state.format = format;
         g_state.path = path;
@@ -889,11 +913,17 @@ bool loadLatest(std::string* error) {
         auto want = lowStr(wantName);
         return stem.find(want) != std::string::npos || want.find(stem) != std::string::npos;
     };
+    auto acceptLoaded = [&](std::filesystem::path const& p) {
+        if (!loadFile(p, error)) return false;
+        if (levelHashMatchesCurrent(g_state.levelHash)) return true;
+        if (error) *error = "Macro is from an older version of this level";
+        return false;
+    };
     // 1) Pathfinder latest.gdr2 with exact level metadata match.
     for (auto const& p : files) {
         if (!isPathfinderLatest(p)) continue;
         if (curLevel == nullptr || gdr2LevelMatches(p, curLevel, false)) {
-            if (loadFile(p, error)) return true;
+            if (acceptLoaded(p)) return true;
         }
     }
     // 2) Any other gdr2 with exact level metadata match (game/macros, Eclipse, imports).
@@ -930,7 +960,7 @@ bool loadLatest(std::string* error) {
             } catch (...) {}
         }
         if (!levelOk) continue;
-        if (loadFile(p, error)) return true;
+        if (acceptLoaded(p)) return true;
     }
     // 4) Pathfinder latest.gdr2 without level metadata: only use fresh files so a
     // stale macro from another level is not auto-played on the wrong level.
@@ -942,7 +972,7 @@ bool loadLatest(std::string* error) {
         auto now = std::filesystem::file_time_type::clock::now();
         auto age = std::chrono::duration_cast<std::chrono::seconds>(now - ft).count();
         if (age > 600) continue;
-        if (loadFile(p, error)) return true;
+        if (acceptLoaded(p)) return true;
     }
     // 5) Other formats only when filename names current level.
     for (auto const& p : files) {
@@ -950,7 +980,7 @@ bool loadLatest(std::string* error) {
         if (e == ".gdr2" || e == ".json") continue;
         if (!stemMatchesLevel(p)) continue;
         if (e == ".gdr" || e == ".slc" || e == ".slc2" || e == ".slc3" || e == ".cml" || e == ".txt" || e == ".scbf1") {
-            if (loadFile(p, error)) return true;
+            if (acceptLoaded(p)) return true;
         }
     }
     if (error) *error = "No macro matches this level";
@@ -1022,6 +1052,10 @@ void start() {
     auto* pl = PlayLayer::get();
     if (!pl) {
         Notification::create("Enter a level first", NotificationIcon::Warning, 2.0f)->show();
+        return;
+    }
+    if (!levelHashMatchesCurrent(g_state.levelHash)) {
+        Notification::create("Macro is for an older version of this level", NotificationIcon::Warning, 2.2f)->show();
         return;
     }
     g_state.index = 0;
@@ -1291,20 +1325,16 @@ bool applyInputs(std::vector<MacroInput> const& newInputs, std::string* error) {
         {"version", 1},
         {"level", levelName},
         {"levelId", levelId},
+        {"levelHash", currentLevelHash()},
         {"count", static_cast<int>(inputs.size())},
         {"inputs", arr},
         {"frameFixes", fixesArr},
     });
     auto saveDir = toStdPath(Mod::get()->getSaveDir());
-    auto target = g_state.path;
-    const std::string saveStr = saveDir.string();
-    const std::string curStr = target.string();
-    if (target.empty() || curStr.rfind(saveStr, 0) != 0) {
-        auto dir = saveDir / "imports";
-        std::error_code ec;
-        std::filesystem::create_directories(dir, ec);
-        target = dir / "edited_macro.json";
-    }
+    auto dir = saveDir / "imports";
+    std::error_code ec;
+    std::filesystem::create_directories(dir, ec);
+    auto target = dir / "current_macro.json";
     std::ofstream f(target, std::ios::binary);
     if (!f) { if (error) *error = "Cannot write macro file"; return false; }
     f << root.dump(2);
@@ -1433,6 +1463,9 @@ bool normalizeWithResults(std::vector<frame_windows::WindowResult> const& result
     auto root = matjson::makeObject({
         {"format", "window-counter-macro"},
         {"version", 1},
+        {"level", [](){ auto* pl=PlayLayer::get(); return (pl && pl->m_level) ? pl->m_level->m_levelName : std::string(); }()},
+        {"levelId", [](){ auto* pl=PlayLayer::get(); return (pl && pl->m_level) ? static_cast<int>(pl->m_level->m_levelID) : 0; }()},
+        {"levelHash", currentLevelHash()},
         {"count", static_cast<int>(inputs.size())},
         {"inputs", arr},
     });
