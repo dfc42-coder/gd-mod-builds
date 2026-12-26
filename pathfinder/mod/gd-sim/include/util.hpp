@@ -34,7 +34,21 @@ template <typename ...Args>
 struct velocity_map : public std::unordered_map<std::tuple<Args...>, std::vector<double>, hash_tuple> {
     using std::unordered_map<std::tuple<Args...>, std::vector<double>, hash_tuple>::unordered_map;
     double get(Args... args, int sec) const {
-        return *(this->at(std::tuple(args...)).begin() + sec);
+        auto key = std::tuple(args...);
+        auto it = this->find(key);
+        if (it != this->end()) {
+            if (sec < 0) sec = 0;
+            if (sec >= static_cast<int>(it->second.size())) sec = static_cast<int>(it->second.size()) - 1;
+            return it->second[sec];
+        }
+        for (auto const& kv : *this) {
+            if (std::get<0>(kv.first) != std::get<0>(key)) continue;
+            int idx = sec;
+            if (idx < 0) idx = 0;
+            if (idx >= static_cast<int>(kv.second.size())) idx = static_cast<int>(kv.second.size()) - 1;
+            if (idx >= 0) return kv.second[idx];
+        }
+        return 0.0;
     }
 };
 

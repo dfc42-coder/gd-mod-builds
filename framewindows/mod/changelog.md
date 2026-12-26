@@ -1,2 +1,2 @@
-# 3.92.0
-- AutoPath: increased search timeout to 60s, captures final level-end state explicitly, better stop/failure/no-input messages, and no longer treats a valid empty-input route as failure (where applicable). Includes gd-sim boost/portal/saw fixes and Show Hitboxes.
+# 3.93.0
+- Fixed AutoPath crash (unordered_map::at key not found in Orb::collide) with safe velocity_map fallback for Robot/Spider/Swing orbs/pads. Includes AutoPath timeout/diagnostics and boost/portal/saw fixes.
