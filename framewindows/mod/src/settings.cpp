@@ -27,7 +27,15 @@ static void applyCbfMode(bool enable) {
                 mod->setSavedValue<bool>("cbf2-saved-before-frame", oldBefore);
             }
         }
+        bool hasCos = false;
+        bool oldCos = false;
+        try { oldCos = target->getSettingValue<bool>("click-on-steps"); hasCos = true; } catch (...) {}
+        if (hasCos && !mod->getSavedValue<bool>("cbf2-saved-cos-valid", false)) {
+            mod->setSavedValue<bool>("cbf2-saved-cos-valid", true);
+            mod->setSavedValue<bool>("cbf2-saved-cos", oldCos);
+        }
         target->setSettingValue<bool>("soft-toggle", false);
+        if (hasCos) target->setSettingValue<bool>("click-on-steps", false);
         if (mod->getSavedValue<bool>("cbf2-saved-before-valid", false)) {
             target->setSettingValue<bool>("before-frame", false);
         }
@@ -37,8 +45,12 @@ static void applyCbfMode(bool enable) {
         if (mod->getSavedValue<bool>("cbf2-saved-before-valid", false)) {
             target->setSettingValue<bool>("before-frame", mod->getSavedValue<bool>("cbf2-saved-before-frame", true));
         }
+        if (mod->getSavedValue<bool>("cbf2-saved-cos-valid", false)) {
+            try { target->setSettingValue<bool>("click-on-steps", mod->getSavedValue<bool>("cbf2-saved-cos", false)); } catch (...) {}
+        }
         mod->setSavedValue<bool>("cbf2-saved-valid", false);
         mod->setSavedValue<bool>("cbf2-saved-before-valid", false);
+        mod->setSavedValue<bool>("cbf2-saved-cos-valid", false);
         Notification::create("CBF Frame Window Mode OFF", NotificationIcon::Info, 1.5f)->show();
     }
 }

@@ -63,9 +63,11 @@ bool Controller::cbfPrecision() const {
     if (Loader::get()->isModLoaded("syzzi.click_between_frames")) {
         auto* mod = Loader::get()->getLoadedMod("syzzi.click_between_frames");
         if (mod) {
-            try {
-                if (!mod->getSettingValue<bool>("soft-toggle")) return true;
-            } catch (...) {}
+            bool disabled = true;
+            bool clickOnSteps = false;
+            try { disabled = mod->getSettingValue<bool>("soft-toggle"); } catch (...) {}
+            try { clickOnSteps = mod->getSettingValue<bool>("click-on-steps"); } catch (...) {}
+            if (!disabled && !clickOnSteps) return true;
         }
     }
     return false;
