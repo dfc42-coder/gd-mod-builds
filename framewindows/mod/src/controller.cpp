@@ -1092,6 +1092,60 @@ void Controller::updateTrajectory(PlayLayer* layer) {
     drawPath(m_trajP1, {0.35f, 0.9f, 1.f, 0.9f}, 2.0f);
 }
 
+void Controller::clearHitboxes() {
+    if (m_hitboxDraw) {
+        if (m_hitboxDraw->getParent()) m_hitboxDraw->removeFromParentAndCleanup(false);
+        m_hitboxDraw->release();
+        m_hitboxDraw = nullptr;
+    }
+}
+
+void Controller::updateHitboxes(PlayLayer* layer) {
+    if (!layer || layer != m_level) return;
+    bool on = false;
+    try { on = Mod::get()->getSettingValue<bool>("show-hitboxes"); } catch (...) {}
+    if (!on || m_platformer) {
+        if (m_hitboxDraw) m_hitboxDraw->setVisible(false);
+        return;
+    }
+    if (!layer->m_objectLayer) return;
+    if (!m_hitboxDraw || m_hitboxDraw->getParent() != layer->m_objectLayer) {
+        clearHitboxes();
+        m_hitboxDraw = cocos2d::CCDrawNode::create();
+        if (!m_hitboxDraw) return;
+        m_hitboxDraw->retain();
+        layer->m_objectLayer->addChild(m_hitboxDraw, 999998);
+    }
+    m_hitboxDraw->setVisible(true);
+    m_hitboxDraw->clear();
+    auto drawRect = [&](cocos2d::CCRect const& r, cocos2d::ccColor4F outer, cocos2d::ccColor4F inner) {
+        cocos2d::CCPoint a{r.getMinX(), r.getMinY()};
+        cocos2d::CCPoint b{r.getMaxX(), r.getMinY()};
+        cocos2d::CCPoint c{r.getMaxX(), r.getMaxY()};
+        cocos2d::CCPoint d{r.getMinX(), r.getMaxY()};
+        m_hitboxDraw->drawSegment(a, b, 2.0f, outer);
+        m_hitboxDraw->drawSegment(b, c, 2.0f, outer);
+        m_hitboxDraw->drawSegment(c, d, 2.0f, outer);
+        m_hitboxDraw->drawSegment(d, a, 2.0f, outer);
+        auto mid = cocos2d::CCPoint{(a.x + c.x) * 0.5f, (a.y + c.y) * 0.5f};
+        cocos2d::CCPoint ia{mid.x + (a.x - mid.x) * 0.6f, mid.y + (a.y - mid.y) * 0.6f};
+        cocos2d::CCPoint ib{mid.x + (b.x - mid.x) * 0.6f, mid.y + (b.y - mid.y) * 0.6f};
+        cocos2d::CCPoint ic{mid.x + (c.x - mid.x) * 0.6f, mid.y + (c.y - mid.y) * 0.6f};
+        cocos2d::CCPoint id{mid.x + (d.x - mid.x) * 0.6f, mid.y + (d.y - mid.y) * 0.6f};
+        m_hitboxDraw->drawSegment(ia, ib, 1.5f, inner);
+        m_hitboxDraw->drawSegment(ib, ic, 1.5f, inner);
+        m_hitboxDraw->drawSegment(ic, id, 1.5f, inner);
+        m_hitboxDraw->drawSegment(id, ia, 1.5f, inner);
+    };
+    auto drawPlayer = [&](PlayerObject* p) {
+        if (!p) return;
+        auto r = p->getObjectRect();
+        drawRect(r, {1.f, 0.15f, 0.15f, 1.f}, {0.15f, 0.45f, 1.f, 1.f});
+    };
+    drawPlayer(layer->m_player1);
+    if (layer->m_gameState.m_isDualMode) drawPlayer(layer->m_player2);
+}
+
 void Controller::pauseStart(PlayLayer* layer) {
     if (layer && layer == m_level) {
         m_paused = true;

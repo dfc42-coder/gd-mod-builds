@@ -1,2 +1,2 @@
-# 3.87.0
-- AutoPath no longer copies full L2 Level snapshots (removed lvlBest = lvl deep copy); tracks best route events/frame/end flag incrementally instead. Fixes memcpy crash in AutoPath thread on long levels. Includes v3.86 useless-click survival fix, floor window bands, robot CBF, current macro + backups + levelHash.
+# 3.88.0
+- Added Show Hitboxes toggle (More Settings) drawing player solid red hitbox and inner blue hitbox; safe retained CCDrawNode lifecycle cleared on reset. Includes AutoPath deep-copy crash fix, frame rounding, useless-click survival skip, robot CBF, macro current file + backups + levelHash.

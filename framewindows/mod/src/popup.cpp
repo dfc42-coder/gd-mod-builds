@@ -2264,8 +2264,8 @@ protected:
         pageLabelRow(fmt::format("Substep Divider: {}", nanGet("cbf-substep-divider", 10)).c_str(), {19.f, -34.f}, 0.25f);
         pageButton("-", {196.f, -34.f}, menu_selector(FrameWindowsPopup::onNanDivMinus), 0.24f);
         pageButton("+", {232.f, -34.f}, menu_selector(FrameWindowsPopup::onNanDivPlus), 0.24f);
-        pageLabelRow("Deferred settings hidden until wired:", {19.f, -62.f}, 0.23f);
-        pageLabelRow("Dot boxes, playback positions, cursor, render labels", {19.f, -78.f}, 0.21f);
+        pageToggle("show-hitboxes", "Show Hitboxes:", {19.f, -60.f}, {230.f, -60.f});
+        pageLabelRow("Player solid (red) and inner (blue) boxes", {19.f, -78.f}, 0.21f);
     }
 
     void onNanConvWindowMinus(CCObject*) { nanAdjust("nan-conv-window", -1, 1, 30); }

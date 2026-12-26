@@ -149,6 +149,8 @@ public:
     void attachPausedHUD(cocos2d::CCNode* host);
     void updateTrajectory(PlayLayer* layer);
     void clearTrajectory();
+    void updateHitboxes(PlayLayer* layer);
+    void clearHitboxes();
 
     void saveHist(PlayLayer* layer, PlayerObject* player);
     void afterUpdate(GJBaseGameLayer* base);
@@ -385,6 +387,7 @@ private:
     std::vector<GameObject*> m_portals;
     bool m_paused = false;
     cocos2d::CCDrawNode* m_trajectory = nullptr;
+    cocos2d::CCDrawNode* m_hitboxDraw = nullptr;
     std::vector<cocos2d::CCPoint> m_trajP1;
     std::vector<cocos2d::CCPoint> m_trajP2;
     PlayLayer* m_level = nullptr;
