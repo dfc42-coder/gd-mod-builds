@@ -1,2 +1,3 @@
-# 3.78.0
-- Added Fast Layout preprocessing based on xdBot layout-mode rewrite: PlayLayer::init temporarily strips decorations/non-gameplay objects and recolor channels from the decompressed level string, keeps important gameplay trigger groups, and bypasses LevelTools integrity while layout mode is active. Restores level string after init. Includes trajectory safety and HUD/ring updates.
+# 3.80.0
+- Probe history now records the initial level state at startLevel (and before m_started), fixing missing first-frame source snapshots for UFO/orb 1f clicks; probe layer set up at level start.
+- Includes Fast Layout preprocessing, CBF listener wiring, mobile Edit Macro frame input, pause HUD above PauseLayer, single Edit Macro UI, AutoPath simplification, ring ms/Hz on HUD.

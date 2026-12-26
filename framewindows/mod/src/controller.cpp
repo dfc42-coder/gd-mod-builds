@@ -41,6 +41,7 @@ void Controller::startLevel(PlayLayer* layer) {
     m_gapDetections = 0;
     m_clearanceChecks = 0;
     m_scanChecks = 0;
+    if (!m_platformer) setupProbe(layer);
     buildHUD();
     buildPrecisionHUD();
     refreshLayout(layer);

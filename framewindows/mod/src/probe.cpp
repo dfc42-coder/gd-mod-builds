@@ -155,7 +155,7 @@ void Controller::setupProbe(PlayLayer* layer) {
 }
 
 void Controller::saveHist(PlayLayer* layer, PlayerObject* player) {
-    if (!layer || layer != m_level || !player || m_probing || !m_started ||
+    if (!layer || layer != m_level || !player || m_probing ||
         m_platformer || m_phase != Phase::Recording) return;
     int index = -1;
     if (player == layer->m_player1) index = 0;
