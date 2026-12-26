@@ -8,38 +8,37 @@ using namespace cocos2d;
 static void applyCbfMode(bool enable) {
     auto* mod = Mod::get();
     const char* targetId = nullptr;
-    if (Loader::get()->isModLoaded("input.timing")) targetId = "input.timing";
-    else if (Loader::get()->isModLoaded("syzzi.click_between_frames")) targetId = "syzzi.click_between_frames";
+    if (Loader::get()->isModLoaded("syzzi.click_between_frames")) targetId = "syzzi.click_between_frames";
     if (!targetId) return;
     auto* target = Loader::get()->getLoadedMod(targetId);
     if (!target) return;
 
     if (enable) {
-        if (!mod->getSavedValue<bool>("cbf-saved-valid", false)) {
-            mod->setSavedValue<bool>("cbf-saved-valid", true);
+        if (!mod->getSavedValue<bool>("cbf2-saved-valid", false)) {
+            mod->setSavedValue<bool>("cbf2-saved-valid", true);
             bool oldSoft = true;
             try { oldSoft = target->getSettingValue<bool>("soft-toggle"); } catch (...) {}
-            mod->setSavedValue<bool>("cbf-saved-soft-toggle", oldSoft);
+            mod->setSavedValue<bool>("cbf2-saved-soft-toggle", oldSoft);
             bool hasBefore = false;
             bool oldBefore = true;
             try { oldBefore = target->getSettingValue<bool>("before-frame"); hasBefore = true; } catch (...) {}
             if (hasBefore) {
-                mod->setSavedValue<bool>("cbf-saved-before-valid", true);
-                mod->setSavedValue<bool>("cbf-saved-before-frame", oldBefore);
+                mod->setSavedValue<bool>("cbf2-saved-before-valid", true);
+                mod->setSavedValue<bool>("cbf2-saved-before-frame", oldBefore);
             }
         }
         target->setSettingValue<bool>("soft-toggle", false);
-        if (mod->getSavedValue<bool>("cbf-saved-before-valid", false)) {
+        if (mod->getSavedValue<bool>("cbf2-saved-before-valid", false)) {
             target->setSettingValue<bool>("before-frame", false);
         }
         Notification::create("CBF Frame Window Mode ON", NotificationIcon::Info, 1.5f)->show();
-    } else if (mod->getSavedValue<bool>("cbf-saved-valid", false)) {
-        target->setSettingValue<bool>("soft-toggle", mod->getSavedValue<bool>("cbf-saved-soft-toggle", true));
-        if (mod->getSavedValue<bool>("cbf-saved-before-valid", false)) {
-            target->setSettingValue<bool>("before-frame", mod->getSavedValue<bool>("cbf-saved-before-frame", true));
+    } else if (mod->getSavedValue<bool>("cbf2-saved-valid", false)) {
+        target->setSettingValue<bool>("soft-toggle", mod->getSavedValue<bool>("cbf2-saved-soft-toggle", true));
+        if (mod->getSavedValue<bool>("cbf2-saved-before-valid", false)) {
+            target->setSettingValue<bool>("before-frame", mod->getSavedValue<bool>("cbf2-saved-before-frame", true));
         }
-        mod->setSavedValue<bool>("cbf-saved-valid", false);
-        mod->setSavedValue<bool>("cbf-saved-before-valid", false);
+        mod->setSavedValue<bool>("cbf2-saved-valid", false);
+        mod->setSavedValue<bool>("cbf2-saved-before-valid", false);
         Notification::create("CBF Frame Window Mode OFF", NotificationIcon::Info, 1.5f)->show();
     }
 }

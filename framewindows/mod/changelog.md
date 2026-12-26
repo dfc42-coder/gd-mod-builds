@@ -1,2 +1,2 @@
-# 3.81.0
-- gd-sim wave accuracy: sawblade hitbox radius corrected from full size to half-size; arbitrary rotated blocks preserve rotation for SAT collision instead of forced AABB swap; AutoPath wave enables deeper 240Hz frame-gate DFS (120 ticks/80k nodes/900ms) when progress stalls.
+# 3.82.0
+- Fixed CBF detection/wiring: Input Timing is a predictive buffer mod and is no longer treated as Click Between Frames. Only syzzi.click_between_frames soft-toggle/before-frame is modified or auto-detected; fresh saved keys avoid old input.timing state.

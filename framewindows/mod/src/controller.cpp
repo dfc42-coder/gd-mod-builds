@@ -58,14 +58,15 @@ bool Controller::optimizeMeasuring() const {
 
 bool Controller::cbfPrecision() const {
     if (Mod::get()->getSettingValue<bool>("cbf-mode")) return true;
-    // If Input Timing / official CBF is actually enabled (soft-toggle off), automatically use CBF precision.
-    for (char const* id : {"input.timing", "syzzi.click_between_frames"}) {
-        if (!Loader::get()->isModLoaded(id)) continue;
-        auto* mod = Loader::get()->getLoadedMod(id);
-        if (!mod) continue;
-        try {
-            if (!mod->getSettingValue<bool>("soft-toggle")) return true;
-        } catch (...) {}
+    // Only actual Click Between Frames enables CBF precision.
+    // input.timing is a predictive buffer mod, not CBF.
+    if (Loader::get()->isModLoaded("syzzi.click_between_frames")) {
+        auto* mod = Loader::get()->getLoadedMod("syzzi.click_between_frames");
+        if (mod) {
+            try {
+                if (!mod->getSettingValue<bool>("soft-toggle")) return true;
+            } catch (...) {}
+        }
     }
     return false;
 }
