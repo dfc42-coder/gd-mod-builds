@@ -2043,6 +2043,36 @@ protected:
         pageLabelRow(("Current macro: " + name).c_str(), {19.f, -55.f}, 0.26f);
     }
 
+
+
+    int nanGet(char const* key, int fallback) {
+        try {
+            if (std::string(key) == "maximum-window-frames") return std::stoi(Mod::get()->getSettingValue<std::string>(key));
+            return static_cast<int>(Mod::get()->getSettingValue<int64_t>(key));
+        } catch (...) { return fallback; }
+    }
+    void nanSet(char const* key, int value) {
+        if (std::string(key) == "maximum-window-frames") Mod::get()->setSettingValue<std::string>(key, std::to_string(value));
+        else Mod::get()->setSettingValue<int64_t>(key, value);
+    }
+    void nanAdjust(char const* key, int delta, int lo, int hi) {
+        int v = std::clamp(nanGet(key, lo) + delta, lo, hi);
+        nanSet(key, v);
+        updatePage();
+    }
+    void onNanDepthMinus(CCObject*) { nanAdjust("nan-seq-depth", -1, 1, 8); }
+    void onNanDepthPlus(CCObject*) { nanAdjust("nan-seq-depth", 1, 1, 8); }
+    void onNanWithinMinus(CCObject*) { nanAdjust("nan-seq-within", -1, 1, 120); }
+    void onNanWithinPlus(CCObject*) { nanAdjust("nan-seq-within", 1, 1, 120); }
+    void onNanStepMinus(CCObject*) { nanAdjust("nan-seq-step", -1, 1, 30); }
+    void onNanStepPlus(CCObject*) { nanAdjust("nan-seq-step", 1, 1, 30); }
+    void onNanMaxMinus(CCObject*) { nanAdjust("maximum-window-frames", -1, 12, 240); }
+    void onNanMaxPlus(CCObject*) { nanAdjust("maximum-window-frames", 1, 12, 240); }
+    void onNanBeganMinus(CCObject*) { nanAdjust("nan-input-began", -1, -5, 5); }
+    void onNanBeganPlus(CCObject*) { nanAdjust("nan-input-began", 1, -5, 5); }
+    void onNanEndedMinus(CCObject*) { nanAdjust("nan-input-ended", -1, -5, 5); }
+    void onNanEndedPlus(CCObject*) { nanAdjust("nan-input-ended", 1, -5, 5); }
+
     void buildNanSettingsPage() {
         pageLabelRow("Subpixel Aids - NAN Settings", {19.f, 79.f}, 0.30f);
         struct RowDef { const char* label; const char* key; int lo; int hi; SEL_MenuHandler minus; SEL_MenuHandler plus; };
