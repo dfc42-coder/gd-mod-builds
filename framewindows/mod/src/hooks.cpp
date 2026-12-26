@@ -181,6 +181,7 @@ class $modify(FrameWindowsPauseLayer, PauseLayer) {
         NodeIDs::provideFor(this);
         resetSchedulerDelta();
         frame_windows::Controller::get().pauseStart(PlayLayer::get());
+        frame_windows::Controller::get().attachPausedHUD(this);
         addPauseSettingsButton();
     }
 

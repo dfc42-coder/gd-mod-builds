@@ -1242,7 +1242,7 @@ bool Controller::scanClick(PlayLayer* layer, ClickJob& job) {
         skipUseless = Mod::get()->getSettingValue<bool>("skip-useless-clicks");
         if (Mod::get()->getSettingValue<bool>("nan-skip-buffer-finding")) skipUseless = false;
     } catch (...) {}
-    if (measurePress && !skipped && skipUseless && !baseline.died) {
+    if (measurePress && !skipped && skipUseless && !baseline.died && !job.fromRing) {
         std::int64_t checkUntil = baseline.resolveFrame;
         if (m_scanNextInputFrame > 0) checkUntil = std::max(checkUntil, m_scanNextInputFrame);
         auto noClick = runPath(layer, job, ScanAxis::Press, 0, true, checkUntil, false);

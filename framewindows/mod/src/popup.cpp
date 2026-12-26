@@ -434,6 +434,7 @@ protected:
         if (m_empty1) m_empty1->setVisible(empty);
         if (m_empty2) m_empty2->setVisible(empty);
         if (m_selectedMenu) m_selectedMenu->setVisible(!empty);
+        if (m_frameInput) m_frameInput->setVisible(!empty);
         if (m_selectedBg) m_selectedBg->setVisible(!empty);
         if (!empty) {
             auto const& in = m_inputs[static_cast<std::size_t>(std::clamp(m_selected, 0, static_cast<int>(m_inputs.size()) - 1))];
@@ -673,14 +674,14 @@ protected:
             return l;
         };
         selLabel("Frame:", xPos, yPos, 0.375f, 255, {0.f, 0.5f});
-        m_frameInput = geode::TextInput::create(70.f, "0");
+        m_frameInput = geode::TextInput::create(96.f, "0");
         m_frameInput->setPosition(pt(xPos + 91.f, yPos));
-        m_frameInput->setScale(0.625f);
+        m_frameInput->setScale(0.68f);
         m_frameInput->setCallback([this](std::string const& t) {
             if (m_inputs.empty()) return;
             try { int f = std::stoi(t); if (f >= 0) { m_inputs[static_cast<std::size_t>(m_selected)].frame = f; rebuild(); } } catch (...) {}
         });
-        m_selectedMenu->addChild(m_frameInput, 2);
+        m_mainLayer->addChild(m_frameInput, 6);
         arrow(m_selectedMenu, xPos + 62.f, yPos, false, menu_selector(MacroEditPopup::onFrameLeft));
         arrow(m_selectedMenu, xPos + 120.f, yPos, true, menu_selector(MacroEditPopup::onFrameRight));
 
@@ -2033,86 +2034,14 @@ protected:
     }
 
     void buildMacroActionsPage() {
-        if (m_actionDraft.empty() && MacroPlayback::hasMacro()) m_actionDraft = MacroPlayback::inputsSnapshot();
-        clampActionSel();
-        pageLabelRow("EDIT MACRO", {19.f, 80.f}, 0.36f);
-        auto summary = fmt::format("Actions: {}  Page: {}", m_actionDraft.size(), m_actionPage);
-        pageLabelRow(summary.c_str(), {150.f, 80.f}, 0.24f);
-        const char* heads[4] = {"FRAME", "BUTTON", "ACTION", "PLAYER"};
-        const float xs[4] = {22.f, 90.f, 148.f, 208.f};
-        for (int c = 0; c < 4; ++c) pageLabelRow(heads[c], {xs[c], 62.f}, 0.24f);
-        int start = (m_actionPage - 1) * 6;
-        for (int r = 0; r < 6; ++r) {
-            int i = start + r;
-            float y = 46.f - r * 13.f;
-            if (i >= static_cast<int>(m_actionDraft.size())) break;
-            auto const& in = m_actionDraft[static_cast<std::size_t>(i)];
-            bool sel = i == m_actionSel;
-            const char* btn = in.button == 1 ? "Jump" : (in.button == 2 ? "Left" : "Right");
-            std::string t0 = fmt::format("{} {}", sel ? ">" : " ", in.frame);
-            std::string t1 = btn;
-            std::string t2 = in.down ? "Hold" : "Release";
-            std::string t3 = in.player2 ? "Two" : "One";
-            auto addCol = [&](std::string const& text, float x) {
-                if (auto* l = label(m_root, text.c_str(), "chatFont.fnt", 0.30f, {x, y}, {0.f, 0.5f}, 255)) {
-                    l->setColor(sel ? cocos2d::ccColor3B{255, 232, 120} : cocos2d::ccColor3B{220, 230, 245});
-                    m_pageNodes.push_back(l);
-                }
-            };
-            addCol(t0, xs[0]); addCol(t1, xs[1]); addCol(t2, xs[2]); addCol(t3, xs[3]);
-        }
-        if (m_actionDraft.empty()) {
-            pageLabelRow("EMPTY — load a macro or record one first", {19.f, 20.f}, 0.26f);
-        } else {
-            auto const& s = m_actionDraft[static_cast<std::size_t>(m_actionSel)];
-            auto sel = fmt::format("SELECTED INPUT  Frame: {}  Button: {}  Action: {}  Player: {}",
-                s.frame, s.button == 1 ? "Jump" : (s.button == 2 ? "Left" : "Right"),
-                s.down ? "Hold" : "Release", s.player2 ? "Two" : "One");
-            pageLabelRow(sel.c_str(), {19.f, -30.f}, 0.24f);
-        }
-        pageButton("Page <", {30.f, -52.f}, menu_selector(FrameWindowsPopup::onActionPagePrev), 0.32f);
-        pageButton("Page >", {88.f, -52.f}, menu_selector(FrameWindowsPopup::onActionPageNext), 0.32f);
-        pageButton("Prev", {146.f, -52.f}, menu_selector(FrameWindowsPopup::onActionPrev), 0.32f);
-        pageButton("Next", {204.f, -52.f}, menu_selector(FrameWindowsPopup::onActionNext), 0.32f);
-        pageButton("-10", {30.f, -76.f}, menu_selector(FrameWindowsPopup::onActionFrameMinus10), 0.30f);
-        pageButton("-1", {78.f, -76.f}, menu_selector(FrameWindowsPopup::onActionFrameMinus), 0.30f);
-        pageButton("+1", {126.f, -76.f}, menu_selector(FrameWindowsPopup::onActionFramePlus), 0.30f);
-        pageButton("+10", {174.f, -76.f}, menu_selector(FrameWindowsPopup::onActionFramePlus10), 0.30f);
-        pageButton("Button", {30.f, -100.f}, menu_selector(FrameWindowsPopup::onActionButton), 0.30f);
-        pageButton("Hold/Rel", {88.f, -100.f}, menu_selector(FrameWindowsPopup::onActionToggle), 0.30f);
-        pageButton("P1/P2", {146.f, -100.f}, menu_selector(FrameWindowsPopup::onActionPlayer), 0.30f);
-        pageButton("Merge", {204.f, -100.f}, menu_selector(FrameWindowsPopup::onActionMerge), 0.30f);
-        pageButton("Clear", {40.f, -124.f}, menu_selector(FrameWindowsPopup::onActionClear), 0.32f);
-        pageButton("Apply", {130.f, -124.f}, menu_selector(FrameWindowsPopup::onActionApply), 0.32f);
+        pageLabelRow("Macro Editor", {19.f, 76.5f}, 0.34f);
+        pageLabelRow("Use the xDBot-style Edit Macro popup to edit frames,", {19.f, 42.f}, 0.26f);
+        pageLabelRow("buttons, actions, and players on mobile or desktop.", {19.f, 22.f}, 0.26f);
+        pageButton("Open Edit Macro", {175.f, -18.f}, menu_selector(FrameWindowsPopup::onEditPanel), 0.42f);
+        auto name = MacroPlayback::hasMacro() ? MacroPlayback::macroName() : std::string("none");
+        if (name.size() > 28) name = name.substr(0, 25) + "...";
+        pageLabelRow(("Current macro: " + name).c_str(), {19.f, -55.f}, 0.26f);
     }
-
-    int nanGet(char const* key, int fallback) {
-        try {
-            if (std::string(key) == "maximum-window-frames") return std::stoi(Mod::get()->getSettingValue<std::string>(key));
-            return static_cast<int>(Mod::get()->getSettingValue<int64_t>(key));
-        } catch (...) { return fallback; }
-    }
-    void nanSet(char const* key, int value) {
-        if (std::string(key) == "maximum-window-frames") Mod::get()->setSettingValue<std::string>(key, std::to_string(value));
-        else Mod::get()->setSettingValue<int64_t>(key, value);
-    }
-    void nanAdjust(char const* key, int delta, int lo, int hi) {
-        int v = std::clamp(nanGet(key, lo) + delta, lo, hi);
-        nanSet(key, v);
-        updatePage();
-    }
-    void onNanDepthMinus(CCObject*) { nanAdjust("nan-seq-depth", -1, 1, 8); }
-    void onNanDepthPlus(CCObject*) { nanAdjust("nan-seq-depth", 1, 1, 8); }
-    void onNanWithinMinus(CCObject*) { nanAdjust("nan-seq-within", -1, 1, 120); }
-    void onNanWithinPlus(CCObject*) { nanAdjust("nan-seq-within", 1, 1, 120); }
-    void onNanStepMinus(CCObject*) { nanAdjust("nan-seq-step", -1, 1, 30); }
-    void onNanStepPlus(CCObject*) { nanAdjust("nan-seq-step", 1, 1, 30); }
-    void onNanMaxMinus(CCObject*) { nanAdjust("maximum-window-frames", -1, 12, 240); }
-    void onNanMaxPlus(CCObject*) { nanAdjust("maximum-window-frames", 1, 12, 240); }
-    void onNanBeganMinus(CCObject*) { nanAdjust("nan-input-began", -1, -5, 5); }
-    void onNanBeganPlus(CCObject*) { nanAdjust("nan-input-began", 1, -5, 5); }
-    void onNanEndedMinus(CCObject*) { nanAdjust("nan-input-ended", -1, -5, 5); }
-    void onNanEndedPlus(CCObject*) { nanAdjust("nan-input-ended", 1, -5, 5); }
 
     void buildNanSettingsPage() {
         pageLabelRow("Subpixel Aids - NAN Settings", {19.f, 79.f}, 0.30f);

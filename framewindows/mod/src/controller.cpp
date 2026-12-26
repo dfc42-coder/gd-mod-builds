@@ -527,8 +527,13 @@ bool Controller::beforeJump(PlayerObject* player, PlayerButton button, bool down
         return false;
     }
 
-    if (m_phase != Phase::Recording || m_attemptDone || !m_started) {
+    if (m_phase != Phase::Recording || m_attemptDone) {
         return true;
+    }
+    if (!m_started) {
+        if (!m_level || !m_level->isGameplayActive()) return true;
+        m_started = true;
+        startClock(m_level);
     }
 
     if (down && button == PlayerButton::Jump) {
@@ -564,7 +569,12 @@ void Controller::afterJump(
         MacroRecorder::record(static_cast<int>(atFrame) + 1 - std::clamp(frameOffset, -1, 1),
                               down, static_cast<int>(button), !isPlayer1);
     }
-    if (m_phase != Phase::Recording || m_attemptDone || !m_started) return;
+    if (m_phase != Phase::Recording || m_attemptDone) return;
+    if (!m_started) {
+        if (!m_level || !m_level->isGameplayActive()) return;
+        m_started = true;
+        startClock(m_level);
+    }
 
     InputEvent event;
     event.frame = atFrame;
@@ -1082,19 +1092,21 @@ void Controller::pauseStart(PlayLayer* layer) {
     if (layer && layer == m_level) {
         m_paused = true;
     }
-    if (auto* scene = cocos2d::CCDirector::get()->getRunningScene()) {
-        if (m_hud && m_hud->getParent() != scene) {
-            m_hud->retain();
-            m_hud->removeFromParentAndCleanup(false);
-            scene->addChild(m_hud, 2000000);
-            m_hud->release();
-        }
-        if (m_precisionHud && m_precisionHud->getParent() != scene) {
-            m_precisionHud->retain();
-            m_precisionHud->removeFromParentAndCleanup(false);
-            scene->addChild(m_precisionHud, 2000001);
-            m_precisionHud->release();
-        }
+}
+
+void Controller::attachPausedHUD(cocos2d::CCNode* host) {
+    if (!host) return;
+    if (m_hud && m_hud->getParent() != host) {
+        m_hud->retain();
+        m_hud->removeFromParentAndCleanup(false);
+        host->addChild(m_hud, 1000000);
+        m_hud->release();
+    }
+    if (m_precisionHud && m_precisionHud->getParent() != host) {
+        m_precisionHud->retain();
+        m_precisionHud->removeFromParentAndCleanup(false);
+        host->addChild(m_precisionHud, 1000001);
+        m_precisionHud->release();
     }
 }
 

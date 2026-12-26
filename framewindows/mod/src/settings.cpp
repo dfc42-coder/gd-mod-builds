@@ -89,4 +89,8 @@ $on_mod(Loaded) {
     listenForSettingChanges<bool>("lock-delta", [](bool) {});
     listenForSettingChanges<int64_t>("lock-delta-tps", [](int64_t) {});
     listenForSettingChanges<bool>("optimize-measuring", [](bool) {});
+    listenForSettingChanges<bool>("cbf-mode", [](bool enabled) { applyCbfMode(enabled); });
+    try {
+        if (Mod::get()->getSettingValue<bool>("cbf-mode")) applyCbfMode(true);
+    } catch (...) {}
 }

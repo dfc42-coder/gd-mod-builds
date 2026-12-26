@@ -146,6 +146,7 @@ public:
     bool internalReset() const;
     void pauseStart(PlayLayer* layer);
     void pauseEnd(PlayLayer* layer);
+    void attachPausedHUD(cocos2d::CCNode* host);
     void updateTrajectory(PlayLayer* layer);
     void clearTrajectory();
 

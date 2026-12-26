@@ -88,11 +88,11 @@ static std::vector<std::pair<int, bool>> simplifyRoute(std::string const& lvlStr
     if (events.empty()) return events;
     std::vector<int> toggles;
     toggles.reserve(events.size());
-    for (auto const& ev : events) toggles.push_back(ev.first);
+    for (auto const& ev : events) toggles.push_back(std::max(0, ev.first - 1));
     // Greedily drop useless click sets (two consecutive toggles = press+release)
     // while verifying the simplified route still reaches the level end.
-    auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(10);
-    for (int pass = 0; pass < 4 && toggles.size() >= 2; ++pass) {
+    auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(20);
+    for (int pass = 0; pass < 12 && toggles.size() >= 2; ++pass) {
         bool removedAny = false;
         for (int i = static_cast<int>(toggles.size()) - 2; i >= 0; --i) {
             if ((i % 8) == 0 && std::chrono::steady_clock::now() > deadline) break;
@@ -114,7 +114,7 @@ static std::vector<std::pair<int, bool>> simplifyRoute(std::string const& lvlStr
     bool state = false;
     for (int f : toggles) {
         state = !state;
-        out.push_back({f, state});
+        out.push_back({f + 1, state});
     }
     auto G = toggles.size();
     (void)G;
