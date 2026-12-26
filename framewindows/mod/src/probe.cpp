@@ -1331,9 +1331,13 @@ bool Controller::scanClick(PlayLayer* layer, ClickJob& job) {
                 }
             }
             if (!saved.empty()) {
+                int alignRadius = 3;
+                try { alignRadius = std::clamp(static_cast<int>(Mod::get()->getSettingValue<int64_t>("alignment-scan-radius")), 1, 10); } catch (...) {}
                 const auto oldOverride = m_sourceOverride;
                 const double oldFrac = m_fracShift;
-                for (int delta : {-1, 1}) {
+                std::vector<int> deltas;
+                for (int r = 1; r <= alignRadius; ++r) { deltas.push_back(-r); deltas.push_back(r); }
+                for (int delta : deltas) {
                     for (auto& ev : m_events) {
                         if (ev.order == prev->pressOrder ||
                             (prev->releaseOrder != kNoOrder && ev.order == prev->releaseOrder)) {

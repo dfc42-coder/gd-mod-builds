@@ -1510,7 +1510,9 @@ void maybeAutoNormalize(std::vector<frame_windows::WindowResult> const& results)
     for (auto const& r : results) {
         if (r.alignPrevPress < 0 || r.alignBestDelta == 0) continue;
         if (r.alignBestWindow <= r.pressWindow + 1e-6) continue;
-        int delta = std::clamp(r.alignBestDelta, -1, 1);
+        int alignRadius = 3;
+        try { alignRadius = std::clamp(static_cast<int>(Mod::get()->getSettingValue<int64_t>("alignment-scan-radius")), 1, 10); } catch (...) {}
+        int delta = std::clamp(r.alignBestDelta, -alignRadius, alignRadius);
         int wantPress = static_cast<int>(r.alignPrevPress) + 1 - frameOffset;
         int bestIdx = -1;
         int bestDist = alignMatchWindow();

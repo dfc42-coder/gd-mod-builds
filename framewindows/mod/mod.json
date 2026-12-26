@@ -8,7 +8,7 @@
 	},
 	"id": "window.counter",
 	"name": "Window Counter",
-	"version": "3.95.0",
+	"version": "3.96.0",
 	"developer": "Lasokar",
 	"description": "Real-engine frame window counter with xDBot-style UI, auto-play of newest macro, NaN GD default rows/colors, skip-useless clicks, playback preview of counted windows (no video), Jade preset, broad macro imports incl .wav/.scbf1, recorder/auto path, CBF fractional windows, edge validation/alignment, NaNDL L* HUD, custom rows/sounds/shapes, share package, intro card, timeline, sessions, NaNDL/FWC/SCBF export, manual editor.",
 	"tags": [
@@ -242,9 +242,17 @@
 		},
 		"alignment-scan": {
 			"name": "Alignment Scan",
-			"description": "Re-tests each click with the previous click shifted to ±1 frame and records only actual window/alignment changes (slower).",
+			"description": "Deep alignment scan: re-tests each click with the previous click shifted within the alignment radius and records only actual window/alignment changes.",
 			"type": "bool",
 			"default": true
+		},
+		"alignment-scan-radius": {
+			"name": "Alignment Scan Radius",
+			"description": "Frames searched around the previous click during deep alignment scan (1-10).",
+			"type": "int",
+			"default": 3,
+			"min": 1,
+			"max": 10
 		},
 		"overflow-row": {
 			"name": "Overflow Row (N+)",

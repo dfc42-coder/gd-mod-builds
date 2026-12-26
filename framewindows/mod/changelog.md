@@ -1,2 +1,2 @@
-# 3.95.0
-- Alignment Scan now enabled by default for all macros; every click tests the previous click press/release shifted ±1 and records alignment only when the current input window actually changes (cut / larger window), marking `^` and feeding auto-alignment only on real improvement.
+# 3.96.0
+- Deep alignment scan now searches a configurable radius (default 3 frames) around the previous click instead of only ±1, and records only actual window changes; added Alignment page (page 20) with scan toggle, next-input check, radius +/- and alignment mode. Alignment scan remains default ON and does not rush.

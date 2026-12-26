@@ -1013,7 +1013,7 @@ protected:
     geode::TextInput* m_bitrateInput = nullptr;
     geode::TextInput* m_fpsInput = nullptr;
     geode::TextInput* m_codecInput = nullptr;
-    static constexpr int kPageCount = 19;
+    static constexpr int kPageCount = 20;
 
     static CCLabelBMFont* label(CCNode* parent, const char* text, const char* font, float scale, CCPoint pos, CCPoint anchor = {0.5f, 0.5f}, GLubyte opacity = 255) {
         auto* l = CCLabelBMFont::create(text, font);
@@ -2311,6 +2311,21 @@ protected:
         pageToggle("nan-two-player-mode", "NAN: 2 PLAYER MODE:", {19.f, -48.f}, {230.f, -48.f});
         pageToggle("nan-swift-checker", "SWIFT CHECKER:", {19.f, -68.f}, {230.f, -68.f});
     }
+    void buildAlignmentPage() {
+        pageLabelRow("Alignment", {19.f, 82.f}, 0.34f);
+        pageToggle("alignment-scan", "Deep Alignment Scan:", {19.f, 58.f}, {230.f, 58.f});
+        pageToggle("alignment-check-next", "Check Next Input:", {19.f, 38.f}, {230.f, 38.f});
+        pageLabelRow(fmt::format("Scan Radius: {} frames", nanGet("alignment-scan-radius", 3)).c_str(), {19.f, 15.f}, 0.28f);
+        pageButton("-", {178.f, 15.f}, menu_selector(FrameWindowsPopup::onAlignRadiusMinus), 0.28f);
+        pageButton("+", {216.f, 15.f}, menu_selector(FrameWindowsPopup::onAlignRadiusPlus), 0.28f);
+        pageLabelRow(("Alignment Mode: " + Mod::get()->getSettingValue<std::string>("alignment-mode")).c_str(), {19.f, -10.f}, 0.26f);
+        pageButton("Cycle Mode", {190.f, -10.f}, menu_selector(FrameWindowsPopup::onCycleAlignmentMode), 0.32f);
+        pageLabelRow("Scans previous click offsets within radius; records only", {19.f, -42.f}, 0.23f);
+        pageLabelRow("actual window changes (^ marker / auto-align).", {19.f, -58.f}, 0.23f);
+    }
+    void onAlignRadiusMinus(CCObject*) { nanAdjust("alignment-scan-radius", -1, 1, 10); }
+    void onAlignRadiusPlus(CCObject*) { nanAdjust("alignment-scan-radius", 1, 1, 10); }
+
     void buildNanBufferPage() {
         pageLabelRow("Subpixel Aids - Buffer Settings", {19.f, 80.f}, 0.29f);
         struct R { const char* label; const char* key; int lo; int hi; SEL_MenuHandler minus; SEL_MenuHandler plus; };
@@ -2352,6 +2367,7 @@ protected:
         if (p == 16) { buildAnalysisToolsPage(); return; }
         if (p == 17) { buildNanExtraPage(); return; }
         if (p == 18) { buildNanBufferPage(); return; }
+        if (p == 19) { buildAlignmentPage(); return; }
         if (p == 3) {
             pageLabelRow("Max Window:", {19.f, 76.5f}, 0.32f);
             auto* spr = ButtonSprite::create(
