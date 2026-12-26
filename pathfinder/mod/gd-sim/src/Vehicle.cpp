@@ -377,6 +377,66 @@ Vehicle wave() {
 	return v;
 }
 
+Vehicle robot() {
+	Vehicle v;
+	v.type = VehicleType::Robot;
+	v.enter = +[](Player& p) {
+		if (p.prevPlayer().vehicle.type == VehicleType::Wave)
+			p.velocity = p.velocity / 2;
+	};
+	v.clamp = +[](Player& p) {
+		p.velocity = std::clamp(p.velocity, p.small ? -648.0 : -810.0,
+			p.small ? 648.0 : 810.0);
+		if (p.gravTop(p.innerHitbox()) >= p.gravCeiling()) p.dead = true;
+	};
+	v.update = +[](Player& p) {
+		static double jumpHeights[] = { 573.48, 603.72, 616.68, 606.42, 606.42 };
+		p.acceleration = -2786.4;
+		bool pressedEdge = p.input && !p.prevPlayer().input;
+		if (p.grounded) {
+			if (pressedEdge || (p.input && !p.prevPlayer().grounded)) {
+				p.setVelocity(jumpHeights[p.speed] * 0.5, false);
+				p.grounded = false;
+			} else if (!p.input) {
+				p.setVelocity(0, true);
+			}
+			p.buffer = false;
+		} else if (p.input) {
+			// Robot hold gives a lighter rise like the real charge jump.
+			p.acceleration *= 0.5;
+		}
+	};
+	v.bounds = FLT_MAX;
+	return v;
+}
+
+Vehicle spider() {
+	Vehicle v;
+	v.type = VehicleType::Spider;
+	v.enter = +[](Player& p) {
+		if (p.prevPlayer().vehicle.type == VehicleType::Wave)
+			p.velocity = p.velocity / 2;
+	};
+	v.clamp = +[](Player& p) {
+		p.velocity = std::clamp(p.velocity, p.small ? -648.0 : -810.0,
+			p.small ? 648.0 : 810.0);
+		if (p.gravTop(p.innerHitbox()) >= p.gravCeiling()) p.dead = true;
+	};
+	v.update = +[](Player& p) {
+		p.acceleration = -2799.36;
+		bool pressedEdge = p.input && !p.prevPlayer().input;
+		if (p.grounded && pressedEdge) {
+			p.upsideDown = !p.upsideDown;
+			p.setVelocity(0, true);
+			p.grounded = false;
+			p.buffer = false;
+		}
+		if (!p.input) p.buffer = false;
+	};
+	v.bounds = FLT_MAX;
+	return v;
+}
+
 Vehicle Vehicle::from(VehicleType v) {
 	switch (v) {
 		case VehicleType::Cube:
@@ -389,5 +449,9 @@ Vehicle Vehicle::from(VehicleType v) {
 			return ufo();
 		case VehicleType::Wave:
 			return wave();
+		case VehicleType::Robot:
+			return robot();
+		case VehicleType::Spider:
+			return spider();
 	}
 }
