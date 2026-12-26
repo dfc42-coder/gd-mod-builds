@@ -1,2 +1,2 @@
-# 3.91.0
-- gd-sim boost physics: added isAccelerating state set by orbs/pads; ship keeps boosted velocity band until decay and clears on ground; cube uses lighter gravity while boosted; includes GravityPortal velocity sign fix, sawblade closest-point collision, immediate size portal, Swing mode.
+# 3.92.0
+- AutoPath: increased search timeout to 60s, captures final level-end state explicitly, better stop/failure/no-input messages, and no longer treats a valid empty-input route as failure (where applicable). Includes gd-sim boost/portal/saw fixes and Show Hitboxes.

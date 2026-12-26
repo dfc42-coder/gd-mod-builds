@@ -171,7 +171,7 @@ RouteResult findRoute(std::string const& lvlString) {
         }
     };
     int outerIterations = 0;
-    auto const deadline = std::chrono::steady_clock::now() + std::chrono::seconds(35);
+    auto const deadline = std::chrono::steady_clock::now() + std::chrono::seconds(60);
     while (!lvl.gameStates.empty() && lvl.gameStates.back().pos.x < lvl.length) {
         if (g_stop.load()) break;
         if (++outerIterations > 6000 || std::chrono::steady_clock::now() > deadline) break;
@@ -248,6 +248,23 @@ RouteResult findRoute(std::string const& lvlString) {
         }
         captureBest();
     }
+    captureBest();
+    // Also check the current state directly in case the best frame was reached
+    // on the final iteration before the loop condition stopped.
+    if (lvl.gameStates.back().pos.x >= lvl.length && !lvl.latestState().dead) {
+        bestEndReached = true;
+        if (lvl.currentFrame() >= bestFrameSeen) {
+            bestFrameSeen = lvl.currentFrame();
+            bestEvents.clear();
+            for (std::size_t i = 1; i < lvl.gameStates.size(); ++i) {
+                auto const& st = lvl.gameStates[i];
+                auto const& prev = lvl.gameStates[i - 1];
+                if (st.frame > 1 && st.button != prev.button) {
+                    bestEvents.push_back({static_cast<int>(st.frame), st.button});
+                }
+            }
+        }
+    }
     out.ok = bestEndReached;
     out.events = std::move(bestEvents);
     if (out.ok && !out.events.empty()) {
@@ -259,9 +276,14 @@ RouteResult findRoute(std::string const& lvlString) {
 void runAuto(std::string levelString, std::string levelName, int levelId, bool autoPlayAfter) {
     auto route = findRoute(levelString);
     g_running.store(false);
-    if (g_stop.load() || !route.ok || route.events.empty()) {
-        geode::queueInMainThread([] {
-            Notification::create("Auto Pathfinder stopped/failed; use Pathfinder latest.gdr2", NotificationIcon::Warning, 2.5f)->show();
+    if (g_stop.load() || (!route.ok && route.events.empty()) || (route.ok && route.events.empty())) {
+        bool stopped = g_stop.load();
+        bool ok = route.ok;
+        std::size_t count = route.events.size();
+        geode::queueInMainThread([stopped, ok, count] {
+            if (stopped) Notification::create("Auto Pathfinder stopped", NotificationIcon::Info, 1.5f)->show();
+            else if (ok && count == 0) Notification::create("Auto Pathfinder: no inputs needed for this level", NotificationIcon::Info, 2.0f)->show();
+            else Notification::create("Auto Pathfinder failed to find a route; try Pathfinder latest.gdr2", NotificationIcon::Warning, 2.5f)->show();
         });
         return;
     }
