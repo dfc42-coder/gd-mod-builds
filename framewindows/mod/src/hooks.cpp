@@ -3,6 +3,7 @@
 #include "Macro.hpp"
 #include "Recorder.hpp"
 #include "AutoPath.hpp"
+#include "FastLayout.hpp"
 #include <Geode/modify/CCParticleSystemQuad.hpp>
 #include <Geode/modify/ShaderLayer.hpp>
 #include <Geode/modify/CameraTriggerGameObject.hpp>
@@ -662,6 +663,15 @@ class $modify(FrameWindowsBaseGameLayer, GJBaseGameLayer) {
     }
 };
 
+class $modify(FrameWindowsLevelTools, LevelTools) {
+    static bool verifyLevelIntegrity(gd::string v1, int v2) {
+        bool layout = false;
+        try { layout = Mod::get()->getSettingValue<bool>("layout-mode"); } catch (...) {}
+        if (layout) return true;
+        return LevelTools::verifyLevelIntegrity(v1, v2);
+    }
+};
+
 class $modify(FrameWindowsPlayLayer, PlayLayer) {
     struct Fields {
         bool autoMacroTried = false;
@@ -735,6 +745,22 @@ class $modify(FrameWindowsPlayLayer, PlayLayer) {
         }
         m_fields->autoMacroTried = true;
         MacroPlayback::start();
+    }
+
+    bool init(GJGameLevel* level, bool b1, bool b2) {
+        bool layout = false;
+        try { layout = Mod::get()->getSettingValue<bool>("layout-mode"); } catch (...) {}
+        if (!layout || !level || level->m_levelString.empty()) {
+            return PlayLayer::init(level, b1, b2);
+        }
+        std::string original = level->m_levelString;
+        try {
+            std::string modified = FastLayout::getModifiedString(original);
+            if (!modified.empty()) level->m_levelString = std::move(modified);
+        } catch (...) {}
+        bool ok = PlayLayer::init(level, b1, b2);
+        level->m_levelString = std::move(original);
+        return ok;
     }
 
     void addObject(GameObject* obj) {
