@@ -11,6 +11,7 @@
 #include <Geode/modify/RingObject.hpp>
 #include <Geode/modify/CCScheduler.hpp>
 #include <Geode/modify/LevelInfoLayer.hpp>
+#include <Geode/modify/LevelTools.hpp>
 #include <chrono>
 #include <Geode/utils/string.hpp>
 #include <Geode/binding/ButtonSprite.hpp>
@@ -747,18 +748,18 @@ class $modify(FrameWindowsPlayLayer, PlayLayer) {
         MacroPlayback::start();
     }
 
-    bool init(GJGameLevel* level, bool b1, bool b2) {
+    bool init(GJGameLevel* level, bool dontCreateObjects) {
         bool layout = false;
         try { layout = Mod::get()->getSettingValue<bool>("layout-mode"); } catch (...) {}
         if (!layout || !level || level->m_levelString.empty()) {
-            return PlayLayer::init(level, b1, b2);
+            return PlayLayer::init(level, dontCreateObjects);
         }
         std::string original = level->m_levelString;
         try {
             std::string modified = FastLayout::getModifiedString(original);
             if (!modified.empty()) level->m_levelString = std::move(modified);
         } catch (...) {}
-        bool ok = PlayLayer::init(level, b1, b2);
+        bool ok = PlayLayer::init(level, dontCreateObjects);
         level->m_levelString = std::move(original);
         return ok;
     }
