@@ -10,10 +10,14 @@ Block::Block(Vec2D s, std::unordered_map<int, std::string>&& fields) : Object(s,
 	// Blocks have a prio of 1, so they are processed later than most other objects.
 	prio = 1;
 
-	// No rotation allowed
-	if ((int)fabs(rotation) % 180 != 0)
+	// Preserve arbitrary rotations for SAT collision; normalize axis-aligned cases.
+	float ar = std::fmod(std::fabs(rotation), 360.f);
+	if (std::abs(ar - 90.f) < 0.01f || std::abs(ar - 270.f) < 0.01f) {
 		size = {size.y, size.x};
-	rotation = 0;
+		rotation = 0;
+	} else if (ar < 0.01f || std::abs(ar - 180.f) < 0.01f) {
+		rotation = 0;
+	}
 
 	// Edge case for this specific block.
 	if (fields[1] == "468" && size.y == 5) {

@@ -17,7 +17,7 @@ bool Sawblade::touching(Player const& p) const {
 		Vec2D(p.getLeft(), p.getTop())
 	};
 
-	float radius = size.x;
+	float radius = size.x * 0.5f;
 
 	for (auto& c : corners) {
 		auto diff = c - pos;

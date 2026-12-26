@@ -189,13 +189,13 @@ RouteResult findRoute(std::string const& lvlString) {
                 if (bestFrame - frame > (wave ? 80 : 500) && fail < 1000) break;
             }
         }
-        if (bestFrame == frame) {
+        if (bestFrame == frame || (wave && bestFrame - frame < 24)) {
             // Frame-gate fallback: try exact 240Hz per-tick branch search before rewinding.
             {
                 int gateNodes = 0;
-                auto gateDeadline = std::chrono::steady_clock::now() + std::chrono::milliseconds(500);
+                auto gateDeadline = std::chrono::steady_clock::now() + std::chrono::milliseconds(wave ? 900 : 500);
                 int gateBefore = lvl.currentFrame();
-                if (gateDfs(lvl, 0, 36, gateNodes, 30000, gateDeadline)) {
+                if (gateDfs(lvl, 0, wave ? 120 : 36, gateNodes, wave ? 80000 : 30000, gateDeadline)) {
                     if (lvl.currentFrame() > trueBest) trueBest = lvl.currentFrame();
                     fail = 0;
                     numAway = 1000;
