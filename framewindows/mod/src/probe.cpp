@@ -1214,6 +1214,13 @@ bool Controller::scanClick(PlayLayer* layer, ClickJob& job) {
     }
 
     bool skipped = false;
+    bool checkNextInput = true;
+    try { checkNextInput = Mod::get()->getSettingValue<bool>("alignment-check-next"); } catch (...) {}
+    if (checkNextInput && measurePress && m_scanNextInputFrame > 0 &&
+        baseline.died && baseline.deathFrame < m_scanNextInputFrame) {
+        // This input cannot reach the next macro input; do not count it.
+        skipped = true;
+    }
     const auto basePress = pressFrameOf(job);
     if (measurePress && baseline.died && baseline.deathFrame > basePress) {
         const auto compareFrames = std::max<std::int64_t>(1, baseline.resolveFrame - basePress);

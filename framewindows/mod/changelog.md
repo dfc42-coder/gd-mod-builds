@@ -1,2 +1,2 @@
-# 3.93.0
-- Fixed AutoPath crash (unordered_map::at key not found in Orb::collide) with safe velocity_map fallback for Robot/Spider/Swing orbs/pads. Includes AutoPath timeout/diagnostics and boost/portal/saw fixes.
+# 3.94.0
+- Added Check Next Input alignment setting (default ON): the probe does not count a click when its baseline macro path dies before the next macro input frame, so inputs that cannot line up with the next click are excluded.
