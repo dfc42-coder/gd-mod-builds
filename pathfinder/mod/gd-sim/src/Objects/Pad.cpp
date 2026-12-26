@@ -95,8 +95,10 @@ void Pad::collide(Player& p) const {
 			p.velocity = -p.velocity;
 	}
 
-	if (p.vehicle.type != VehicleType::Wave)
+	if (p.vehicle.type != VehicleType::Wave) {
 		p.velocity = pad_velocities.get(type, p.vehicle.type, p.small, std::min(3, p.speed));
+		p.isAccelerating = true;
+	}
 
 	p.grounded = false;
 	p.gravityPortal = false;

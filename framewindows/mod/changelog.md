@@ -1,2 +1,2 @@
-# 3.90.0
-- gd-sim physics fixes from audit: gravity portal no longer negates velocity (only halves), sawblade now uses closest-point circle-vs-AABB collision, size portal resizes immediately, added Swing vehicle/portal IDs 1933/2862 with basic hold/release acceleration. Recorder practice release frame clamped to >=1.
+# 3.91.0
+- gd-sim boost physics: added isAccelerating state set by orbs/pads; ship keeps boosted velocity band until decay and clears on ground; cube uses lighter gravity while boosted; includes GravityPortal velocity sign fix, sawblade closest-point collision, immediate size portal, Swing mode.

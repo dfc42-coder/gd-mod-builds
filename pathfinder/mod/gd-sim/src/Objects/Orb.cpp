@@ -113,9 +113,11 @@ void Orb::collide(Player& p) const {
 
 			if (type == OrbType::Black) {
 				p.velocity = -810;
+				p.isAccelerating = true;
 			} else {
 				p.velocity = orb_velocities.get(type, p.vehicle.type, p.small , std::min(3, p.speed));
 				p.grounded = false;
+				p.isAccelerating = true;
 
 				if (type == OrbType::Green) {
 					p.velocityOverride = true;

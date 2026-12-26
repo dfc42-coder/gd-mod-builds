@@ -76,6 +76,7 @@ Vehicle cube() {
 			-2799.36
 		};
 		p.acceleration = accelerations[p.speed];
+		if (p.isAccelerating) p.acceleration *= 0.8;
 
 		// Strange hardcode
 		if (p.gravityPortal && p.grav(p.velocity) > 350 && p.speed > 1) {
@@ -88,6 +89,7 @@ Vehicle cube() {
 		bool jump = false;
 
 		if (p.grounded) {
+			p.isAccelerating = false;
 			if (p.input) {
 				jump = true;
 			} else {
@@ -145,11 +147,15 @@ Vehicle ship() {
 		// Can't buffer clicks on ship
 		p.buffer = false;
 
-		// Max velocity
-		p.velocity = std::clamp(p.velocity, 
-			p.small ? -406.566 : -345.6,
-			p.small ? 508.248 : 432.0
-		);
+		// Max velocity (boosted ships may exceed normal band until decayed)
+		if (!p.isAccelerating) {
+			p.velocity = std::clamp(p.velocity, 
+				p.small ? -406.566 : -345.6,
+				p.small ? 508.248 : 432.0
+			);
+		} else {
+			p.velocity = std::clamp(p.velocity, -1200.0, 1200.0);
+		}
 
 		//TODO deal with slope velocity more consistently
 
@@ -171,8 +177,15 @@ Vehicle ship() {
 	v.update = +[](Player& p) {
 		p.buffer = false;
 	
-		if (p.grounded)
+		if (p.grounded) {
 			p.setVelocity(0, !p.input);
+			p.isAccelerating = false;
+		}
+		if (p.isAccelerating &&
+			p.velocity <= (p.small ? 508.248 : 432.0) &&
+			p.velocity >= (p.small ? -406.566 : -345.6)) {
+			p.isAccelerating = false;
+		}
 
 		if (p.input) {
 			if (p.velocity <= p.grav(velocity_thresholds[p.speed]))
@@ -312,6 +325,7 @@ Vehicle ufo() {
 	};
 
 	v.update = +[](Player& p) {
+		if (p.grounded) p.isAccelerating = false;
 		if (p.buffer) {
 			p.velocity = std::max(p.velocity, p.small ? 358.992 : 371.034);
 			p.velocityOverride = true;

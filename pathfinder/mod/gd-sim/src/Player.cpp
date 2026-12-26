@@ -136,7 +136,7 @@ Player::Player() :
 	ceiling(999999), floor(0), grounded(true),
 	coyoteFrames(0), acceleration(0), velocity(0),
 	velocityOverride(false), button(false), input(false),
-	vehicleBuffer(false), upsideDown(false), small(false),
+	vehicleBuffer(false), upsideDown(false), small(false), isAccelerating(false),
 	speed(1), slopeData({{}, 0, false}), roundVelocity(true) {}
 
 

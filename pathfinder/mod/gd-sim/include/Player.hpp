@@ -110,6 +110,9 @@ struct Player : public Entity {
 	/// Entering a gravity portal can cause the next frame to have certain edge cases
 	bool gravityPortal;
 
+	/// True after pad/orb boosts until velocity decays back into normal bounds.
+	bool isAccelerating;
+
 	/// Whether velocity at the end of the frame is to be rounded (typically used by ball)
 	bool roundVelocity;
 
