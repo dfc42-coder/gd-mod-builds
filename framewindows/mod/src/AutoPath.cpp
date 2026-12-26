@@ -154,8 +154,22 @@ RouteResult findRoute(std::string const& lvlString) {
     std::mt19937 rng(rd());
     std::uniform_int_distribution<int> dist(0, 999);
     int trueBest = 0, fail = 1, numAway = 1000;
-    L2 lvlBest = lvl;
-    rebindLevel(lvlBest);
+    int bestFrameSeen = lvl.currentFrame();
+    bool bestEndReached = false;
+    std::vector<std::pair<int, bool>> bestEvents;
+    auto captureBest = [&]() {
+        if (lvl.gameStates.empty() || lvl.currentFrame() <= bestFrameSeen) return;
+        bestFrameSeen = lvl.currentFrame();
+        bestEndReached = !lvl.latestState().dead && lvl.latestState().pos.x >= lvl.length;
+        bestEvents.clear();
+        for (std::size_t i = 1; i < lvl.gameStates.size(); ++i) {
+            auto const& st = lvl.gameStates[i];
+            auto const& prev = lvl.gameStates[i - 1];
+            if (st.frame > 1 && st.button != prev.button) {
+                bestEvents.push_back({static_cast<int>(st.frame), st.button});
+            }
+        }
+    };
     int outerIterations = 0;
     auto const deadline = std::chrono::steady_clock::now() + std::chrono::seconds(35);
     while (!lvl.gameStates.empty() && lvl.gameStates.back().pos.x < lvl.length) {
@@ -199,10 +213,7 @@ RouteResult findRoute(std::string const& lvlString) {
                     if (lvl.currentFrame() > trueBest) trueBest = lvl.currentFrame();
                     fail = 0;
                     numAway = 1000;
-                    if (lvl.currentFrame() > lvlBest.currentFrame()) {
-                        lvlBest = lvl;
-                        rebindLevel(lvlBest);
-                    }
+                    captureBest();
                     continue;
                 }
                 lvl.rollback(gateBefore);
@@ -235,19 +246,10 @@ RouteResult findRoute(std::string const& lvlString) {
             fail = 0;
             numAway = 1000;
         }
-        if (lvl.currentFrame() > lvlBest.currentFrame()) {
-            lvlBest = lvl;
-            rebindLevel(lvlBest);
-        }
+        captureBest();
     }
-    out.ok = lvlBest.latestState().pos.x >= lvlBest.length && !lvlBest.latestState().dead;
-    for (std::size_t i = 1; i < lvlBest.gameStates.size(); ++i) {
-        auto const& st = lvlBest.gameStates[i];
-        auto const& prev = lvlBest.gameStates[i - 1];
-        if (st.frame > 1 && st.button != prev.button) {
-            out.events.push_back({static_cast<int>(st.frame), st.button});
-        }
-    }
+    out.ok = bestEndReached;
+    out.events = std::move(bestEvents);
     if (out.ok && !out.events.empty()) {
         out.events = simplifyRoute(lvlString, std::move(out.events));
     }
