@@ -1257,9 +1257,9 @@ bool Controller::scanClick(PlayLayer* layer, ClickJob& job) {
                 baselineAtCheck = runPath(layer, job, ScanAxis::Press, 0, false, checkUntil, false);
             }
             if (!baselineAtCheck.died && baselineAtCheck.resolveFrame >= checkUntil) {
-                const float dx = std::abs(noClick.finalPosition.x - baselineAtCheck.finalPosition.x);
-                const float dy = std::abs(noClick.finalPosition.y - baselineAtCheck.finalPosition.y);
-                if (dx < 0.5f && dy < 0.5f) skipped = true;
+                // If the route survives without this click all the way to the
+                // next input/end, the click is useless even if it changed position.
+                skipped = true;
             }
         }
     }
