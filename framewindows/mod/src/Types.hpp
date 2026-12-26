@@ -105,7 +105,7 @@ static constexpr std::int64_t kDefaultMin = 0;
 static constexpr std::int64_t kDefaultMax = 17;
 static constexpr std::int64_t kMaxLimit = 240;
 
-static constexpr std::size_t kHistSize = 4096;
+static constexpr std::size_t kHistSize = 16384;
 static constexpr int kProbeLimit = 720;
 static constexpr int kHoldLimit = 1440;
 static constexpr std::int64_t kPresets[] = {12, 17, 30, 60, 120, 240};

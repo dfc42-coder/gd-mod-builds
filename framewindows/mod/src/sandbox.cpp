@@ -1,4 +1,5 @@
 #include "Controller.hpp"
+#include <chrono>
 
 using namespace geode::prelude;
 using namespace cocos2d;
@@ -336,6 +337,8 @@ void Controller::scanClicks(PlayLayer* layer) {
     if (m_previewMode || m_scanning || m_platformer || m_resetting ||
         m_phase != Phase::Recording) return;
 
+    auto const start = std::chrono::steady_clock::now();
+    int scanned = 0;
     for (auto& job : m_clicks) {
         if (!job.canScan || !job.activated) continue;
 
@@ -355,7 +358,8 @@ void Controller::scanClicks(PlayLayer* layer) {
         }
 
         scanClick(layer, job);
-        break;
+        ++scanned;
+        if (std::chrono::steady_clock::now() - start > std::chrono::milliseconds(4) || scanned >= 24) break;
     }
 }
 
