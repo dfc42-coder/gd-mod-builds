@@ -85,7 +85,7 @@ void onPracticeReset(int frame) {
         for (int b = 1; b <= 3; ++b) {
             if (!held[p][b]) continue;
             MacroInput rel;
-            rel.frame = std::max(0, cut - 1);
+            rel.frame = std::max(1, cut - 1);
             rel.down = false;
             rel.button = b;
             rel.player2 = p != 0;

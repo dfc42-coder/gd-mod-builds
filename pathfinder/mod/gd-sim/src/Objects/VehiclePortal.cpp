@@ -24,6 +24,10 @@ VehiclePortal::VehiclePortal(Vec2D size, std::unordered_map<int, std::string>&& 
 		case 1331:
 			type = VehicleType::Spider;
 			break;
+		case 1933:
+		case 2862:
+			type = VehicleType::Swing;
+			break;
 		default:
 			type = VehicleType::Cube;
 			break;

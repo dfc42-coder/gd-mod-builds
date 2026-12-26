@@ -9,7 +9,8 @@ enum class VehicleType {
 	Ufo,
 	Wave,
 	Robot,
-	Spider
+	Spider,
+	Swing
 };
 
 struct Player;

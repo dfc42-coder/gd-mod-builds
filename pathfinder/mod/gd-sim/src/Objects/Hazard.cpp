@@ -8,30 +8,13 @@ Hazard::Hazard(Vec2D size, std::unordered_map<int, std::string>&& fields) : Obje
 }
 
 bool Sawblade::touching(Player const& p) const {
-	// Hitbox detection for circle
-
-	Vec2D corners[4] = {
-		Vec2D(p.getLeft(), p.getBottom()),
-		Vec2D(p.getRight(), p.getBottom()),
-		Vec2D(p.getRight(), p.getTop()),
-		Vec2D(p.getLeft(), p.getTop())
-	};
-
+	// Closest point on the player's solid AABB to the saw center.
+	float cx = std::clamp(pos.x, p.getLeft(), p.getRight());
+	float cy = std::clamp(pos.y, p.getBottom(), p.getTop());
+	float dx = cx - pos.x;
+	float dy = cy - pos.y;
 	float radius = size.x * 0.5f;
-
-	for (auto& c : corners) {
-		auto diff = c - pos;
-		if (std::sqrt(diff.x * diff.x + diff.y * diff.y) <= radius)
-			return true;
-		c = diff;
-	}
-
-	// Check if sawblade is physically inside the hitbox
-	if (std::signbit(corners[2].x) != std::signbit(corners[0].x) && std::signbit(corners[2].y) != std::signbit(corners[0].y)) {
-		return true;
-	}
-
-	return false;
+	return dx * dx + dy * dy <= radius * radius;
 }
 
 void Hazard::collide(Player& p) const {

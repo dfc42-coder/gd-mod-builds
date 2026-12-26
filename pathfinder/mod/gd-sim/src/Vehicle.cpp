@@ -437,6 +437,25 @@ Vehicle spider() {
 	return v;
 }
 
+Vehicle swing() {
+	Vehicle v;
+	v.type = VehicleType::Swing;
+	v.enter = +[](Player& p) {
+		if (p.prevPlayer().vehicle.type == VehicleType::Wave)
+			p.velocity /= 2;
+	};
+	v.clamp = +[](Player& p) {
+		p.velocity = std::clamp(p.velocity, p.small ? -648.0 : -810.0, p.small ? 648.0 : 810.0);
+	};
+	v.update = +[](Player& p) {
+		double dir = p.upsideDown ? -1.0 : 1.0;
+		p.acceleration = (p.input ? 1.0 : -1.0) * 0.4 * 2799.36 * dir;
+		p.buffer = false;
+	};
+	v.bounds = 300;
+	return v;
+}
+
 Vehicle Vehicle::from(VehicleType v) {
 	switch (v) {
 		case VehicleType::Cube:
@@ -453,5 +472,7 @@ Vehicle Vehicle::from(VehicleType v) {
 			return robot();
 		case VehicleType::Spider:
 			return spider();
+		case VehicleType::Swing:
+			return swing();
 	}
 }

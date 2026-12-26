@@ -7,5 +7,8 @@ SizePortal::SizePortal(Vec2D size, std::unordered_map<int, std::string>&& fields
 void SizePortal::collide(Player& p) const {
 	EffectObject::collide(p);
 
-	p.small = small;
+	if (p.small != small) {
+		p.small = small;
+		p.size = Vec2D(30, 30) * (small ? 0.6f : 1.0f);
+	}
 }
