@@ -1,2 +1,2 @@
-# 3.94.0
-- Added Check Next Input alignment setting (default ON): the probe does not count a click when its baseline macro path dies before the next macro input frame, so inputs that cannot line up with the next click are excluded.
+# 3.95.0
+- Alignment Scan now enabled by default for all macros; every click tests the previous click press/release shifted ±1 and records alignment only when the current input window actually changes (cut / larger window), marking `^` and feeding auto-alignment only on real improvement.
