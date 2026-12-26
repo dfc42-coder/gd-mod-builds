@@ -12,6 +12,7 @@
 #include <Geode/modify/CCScheduler.hpp>
 #include <Geode/modify/LevelInfoLayer.hpp>
 #include <Geode/modify/LevelTools.hpp>
+#include <Geode/binding/LevelTools.hpp>
 #include <chrono>
 #include <Geode/utils/string.hpp>
 #include <Geode/binding/ButtonSprite.hpp>
@@ -664,15 +665,6 @@ class $modify(FrameWindowsBaseGameLayer, GJBaseGameLayer) {
     }
 };
 
-class $modify(FrameWindowsLevelTools, LevelTools) {
-    static bool verifyLevelIntegrity(gd::string v1, int v2) {
-        bool layout = false;
-        try { layout = Mod::get()->getSettingValue<bool>("layout-mode"); } catch (...) {}
-        if (layout) return true;
-        return LevelTools::verifyLevelIntegrity(v1, v2);
-    }
-};
-
 class $modify(FrameWindowsPlayLayer, PlayLayer) {
     struct Fields {
         bool autoMacroTried = false;
@@ -691,13 +683,27 @@ class $modify(FrameWindowsPlayLayer, PlayLayer) {
             controller.setSandbox(this);
         }
         resetSchedulerDelta();
+        bool layoutFast = false;
+        std::string layoutOriginal;
         if (level && !newSandbox && Mod::get()->getSettingValue<bool>("layout-mode")) {
             // GDH-style Auto LDM: tell the game to load the level's LDM variant.
             level->m_lowDetailModeToggled = true;
             level->m_lowDetailMode = true;
+            if (!level->m_levelString.empty()) {
+                layoutOriginal = level->m_levelString;
+                try {
+                    std::string modified = FastLayout::getModifiedString(layoutOriginal);
+                    if (!modified.empty()) {
+                        level->m_levelString = std::move(modified);
+                        layoutFast = true;
+                    }
+                } catch (...) {}
+            }
         }
 
-        if (!PlayLayer::init(level, dontCreateObjects)) {
+        bool initOk = PlayLayer::init(level, dontCreateObjects);
+        if (layoutFast && level) level->m_levelString = std::move(layoutOriginal);
+        if (!initOk) {
             return false;
         }
 
@@ -746,22 +752,6 @@ class $modify(FrameWindowsPlayLayer, PlayLayer) {
         }
         m_fields->autoMacroTried = true;
         MacroPlayback::start();
-    }
-
-    bool init(GJGameLevel* level, bool dontCreateObjects) {
-        bool layout = false;
-        try { layout = Mod::get()->getSettingValue<bool>("layout-mode"); } catch (...) {}
-        if (!layout || !level || level->m_levelString.empty()) {
-            return PlayLayer::init(level, dontCreateObjects);
-        }
-        std::string original = level->m_levelString;
-        try {
-            std::string modified = FastLayout::getModifiedString(original);
-            if (!modified.empty()) level->m_levelString = std::move(modified);
-        } catch (...) {}
-        bool ok = PlayLayer::init(level, dontCreateObjects);
-        level->m_levelString = std::move(original);
-        return ok;
     }
 
     void addObject(GameObject* obj) {
